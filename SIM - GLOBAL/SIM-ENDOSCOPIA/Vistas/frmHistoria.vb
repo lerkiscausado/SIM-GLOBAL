@@ -666,6 +666,7 @@ Public Class frmHistoria
         'Limpiamos grilla de Diagnosticos
         GCDiagnosticos.DataSource = Nothing
         bbiGuardar.Enabled = False
+        ActualizarIndicadoresHistoria() ' frmHistoria.Estilo.vb
     End Sub
     Private Sub ActualizarGrillaPacientesAtender()
         'llenamos grilla de pacientes por atender
@@ -811,6 +812,7 @@ Public Class frmHistoria
 
         'desactivamos el boton GUARDAR
         bbiGuardar.Enabled = False
+        ActualizarIndicadoresHistoria() ' frmHistoria.Estilo.vb
 
         toastCarga.ActualizarEstado("✅ Cargado")
     End Sub
@@ -900,6 +902,7 @@ Public Class frmHistoria
 
         End Select
 
+        AplicarEstiloVisual() ' frmHistoria.Estilo.vb
     End Sub
 
     Private Sub bbiNuevo_ItemClick(sender As Object, e As DevExpress.XtraBars.ItemClickEventArgs) Handles bbiNuevo.ItemClick
