@@ -814,7 +814,8 @@ Public Class frmHistoria
 
         toastCarga.ActualizarEstado("✅ Cargado")
     End Sub
-    Private Sub GuardarHistoria()
+    ''' <summary>Guarda la historia. Devuelve False si fue rechazada por estar ya firmada (Resolución 3100).</summary>
+    Private Function GuardarHistoria() As Boolean
         '_HistoriaClinica.Id = Val(lblConsecutivo.Text)
         'Asignamos el Numero de la Historia
         txtNumeroHistoria.Text = Funciones.CodigoUsuario(lblConsecutivoOrden.Text) & Mid(dtFechaIngreso.Text, 7, 4) & Mid(dtFechaIngreso.Text, 4, 2) & Mid(dtFechaIngreso.Text, 1, 2)
@@ -848,11 +849,18 @@ Public Class frmHistoria
         _HistoriaClinica.TannerVT = "-"
         _HistoriaClinica.Estado = "A"
         _HistoriaClinica.IdEspecialista = IdEmpleado
-        _DhistoriaClinica.Guardar(_HistoriaClinica)
+        Try
+            _DhistoriaClinica.Guardar(_HistoriaClinica)
+        Catch ex As HistoriaFirmadaException
+            ' Resolución 3100: la historia ya fue firmada; no se modifica (solo adendas).
+            MessageBox.Show(ex.Message, "Registro de Historia", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return False
+        End Try
+        Return True
 
         '***************** Actualizamos el estado de la Orden a Atendido *****************
         '_dordenes.ActualizarEstado(Val(lblConsecutivoOrden.Text), "ATENDIDO")
-    End Sub
+    End Function
     Private Sub GuardarAntecedentes()
         Dim _Antecedentes As New Antecedentes
         Dim _DAntecedentes As New DAntecedentes
@@ -953,7 +961,10 @@ Public Class frmHistoria
                     toastGuardado.Show()
                     toastGuardado.ActualizarEstado("Guardando historia...")
 
-                    GuardarHistoria()
+                    If Not GuardarHistoria() Then
+                        toastGuardado.Close()
+                        Exit Sub
+                    End If
 
                     '*********************** Guardar Antecedentes ****************************
                     If xtpAntecedentes.PageVisible = True Then
@@ -970,15 +981,17 @@ Public Class frmHistoria
                             _dordenes.ActualizarEstado(lblConsecutivoOrden.Text, "ATENDIDO")
                         End If
 
-                        ' ── Interoperabilidad RDA: envío automático del RDA-Paciente a MinSalud ──
-                        ' Se dispara SOLO cuando el médico confirma la firma de la historia (este
-                        ' bloque, dentro del DialogResult.OK de "¿Desea Firmar la Historia?"), no en
-                        ' cada guardado intermedio. En segundo plano, no bloquea el flujo clínico.
-                        ' Una notificación flotante (frmToastRDA) muestra el progreso sin estorbar.
+                        ' ── Resolución 3100: la historia queda firmada y bloqueada (solo adendas) ──
+                        DHistoriaClinica.MarcarFirmada(Val(lblConsecutivoOrden.Text), Val(IdEmpleado))
+
+                        ' ── Interoperabilidad RDA: al firmar se envían en segundo plano el RDA-Paciente
+                        ' y el RDA-Consulta Externa de este detalle_orden. Nunca bloquea el flujo
+                        ' clínico; el resultado se ve en las notificaciones y en "Historial RDA".
                         Try
                             Dim idOrdenRDA As Integer = Val(lblConsecutivoOrden.Text)
                             Dim idUsuarioRDA As Integer = Val(_IDUsuario)
                             Dim idEspecialistaRDA As Integer = Val(IdEmpleado)
+                            Dim idDetalleRDA As Integer = Val(lblIdDetalleOrden.Text)
 
                             If idOrdenRDA > 0 AndAlso idUsuarioRDA > 0 Then
                                 Dim toastPaciente As New SIM___GLOBAL.frmToastRDA("RDA-Paciente")
@@ -986,18 +999,13 @@ Public Class frmHistoria
                                 SIM___GLOBAL.Controles.DRDAPaciente.EnviarEnSegundoPlano(idOrdenRDA, idUsuarioRDA, idEspecialistaRDA,
                                     Sub(mensaje) toastPaciente.ActualizarEstado(mensaje))
 
-                                ' RDA-Consulta Externa: documento distinto y complementario al de
-                                ' arriba (ver análisis: RDA-Paciente = lo que el paciente declara de
-                                ' sí mismo; RDA-Consulta Externa = lo que pasó clínicamente en este
-                                ' encuentro). Se envía también al firmar, con su propia notificación.
                                 Dim toastConsulta As New SIM___GLOBAL.frmToastRDA("RDA-Consulta Externa")
                                 toastConsulta.Show()
                                 SIM___GLOBAL.Controles.DRDAConsultaExterna.EnviarEnSegundoPlano(idOrdenRDA, idUsuarioRDA, idEspecialistaRDA,
-                                    Sub(mensaje) toastConsulta.ActualizarEstado(mensaje))
+                                    Sub(mensaje) toastConsulta.ActualizarEstado(mensaje), idDetalleOrden:=idDetalleRDA, tipoPreferido:="C")
                             End If
                         Catch
-                            ' El envío RDA es complementario a la firma de la historia: cualquier
-                            ' fallo aquí se ignora, nunca debe bloquear el flujo clínico.
+                            ' El envío RDA es complementario a la firma: nunca debe bloquear el flujo clínico.
                         End Try
 
                         'If MessageBox.Show("Desea imprimir la historia", "Imprimir Historia", MessageBoxButtons.YesNo, MessageBoxIcon.Information) = DialogResult.Yes Then
