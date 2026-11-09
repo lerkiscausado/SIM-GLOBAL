@@ -1094,6 +1094,7 @@ Partial Class frmInicio
         Me.bbiRDA.Caption = "Interoperabilidad"
         Me.bbiRDA.Id = 113
         Me.bbiRDA.ImageOptions.Image = CType(resources.GetObject("bbiRDA.ImageOptions.Image"), System.Drawing.Image)
+        Me.bbiRDA.ImageOptions.LargeImage = CType(resources.GetObject("bbiRDA.ImageOptions.LargeImage"), System.Drawing.Image)
         Me.bbiRDA.Name = "bbiRDA"
         Me.bbiRDA.RibbonStyle = CType(((DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large Or DevExpress.XtraBars.Ribbon.RibbonItemStyles.SmallWithText) _
             Or DevExpress.XtraBars.Ribbon.RibbonItemStyles.SmallWithoutText), DevExpress.XtraBars.Ribbon.RibbonItemStyles)
@@ -1318,7 +1319,8 @@ Partial Class frmInicio
         '
         Me.bbiHistorialRDA.Caption = "Historial RDA"
         Me.bbiHistorialRDA.Id = 114
-        Me.bbiHistorialRDA.ImageOptions.Image = CType(resources.GetObject("BarButtonItem5.ImageOptions.Image"), System.Drawing.Image)
+        Me.bbiHistorialRDA.ImageOptions.Image = CType(resources.GetObject("bbiHistorialRDA.ImageOptions.Image"), System.Drawing.Image)
+        Me.bbiHistorialRDA.ImageOptions.LargeImage = CType(resources.GetObject("bbiHistorialRDA.ImageOptions.Image"), System.Drawing.Image)
         Me.bbiHistorialRDA.Name = "bbiHistorialRDA"
         Me.bbiHistorialRDA.RibbonStyle = CType(((DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large Or DevExpress.XtraBars.Ribbon.RibbonItemStyles.SmallWithText) _
             Or DevExpress.XtraBars.Ribbon.RibbonItemStyles.SmallWithoutText), DevExpress.XtraBars.Ribbon.RibbonItemStyles)
