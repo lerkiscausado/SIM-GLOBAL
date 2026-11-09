@@ -104,7 +104,8 @@ Namespace Controles
                 ' 7. Armar el Bundle FHIR + 8. Envío
                 onProgreso?.Invoke("Enviando RDA...")
                 Dim bundleJson As String = RDABundleBuilder.ConstruirBundlePaciente(
-                    paciente, especialista, config, antecedentesPersonales, antecedentesFamiliares)
+                    paciente, especialista, config, antecedentesPersonales, antecedentesFamiliares,
+                    nombreOrganizacion:=DRDA.NombrePrestador())
 
                 Dim resultado = Await EnviarBundleHttp(bundleJson, config, token)
                 RegistrarIntento(idOrden, resultado.Exitoso, resultado.Cuerpo, resultado.CodigoHttp)
@@ -135,13 +136,13 @@ Namespace Controles
                 End If
                 Dim configId As Integer = If(config.Id > 0, config.Id, 1)
 
-                ' El código de habilitación REPS de Gastrocaribe se fija aquí para este botón de
+                ' El código de habilitación REPS del prestador de prueba (antes Gastrocaribe, ahora GASTROLAP) se fija aquí para este botón de
                 ' prueba específico (confirmado en prestadores.minsalud.gov.co/habilitacion
                 ' buscando por NIT 900270916-3: "SERVICIOS MEDICOS ESPECIALIZADOS GASTROCARIBE SAS",
                 ' Código de Prestador 1300102098, sede 01), independientemente de si ya quedó
                 ' guardado en la pantalla de Interoperabilidad RDA.
-                Const CODIGO_REPS_GASTROCARIBE As String = "1300102098"
-                Const NIT_GASTROCARIBE As String = "900270916" ' Sin dígito de verificación: $consultar-organizacion
+                Const CODIGO_REPS_PRUEBA As String = "1300102449" ' GASTROLAP S.A.S. (REPS verificado en sandbox 2026-11-08)
+                Const NIT_PRUEBA As String = "900329923" ' Sin dígito de verificación: $consultar-organizacion
                 ' solo encontró la organización cuando el NIT se envió SIN el DV (confirmado en Postman;
                 ' con "9002709163" el sistema no encontraba ninguna organización relacionada).
                 Dim configPrueba As New ConfigInteropApi With {
@@ -153,8 +154,8 @@ Namespace Controles
                     .SubscriptionKey = config.SubscriptionKey,
                     .UrlAuthServer = config.UrlAuthServer,
                     .UrlBaseApi = config.UrlBaseApi,
-                    .CodigoPrestadorReps = CODIGO_REPS_GASTROCARIBE,
-                    .NitPrestador = NIT_GASTROCARIBE
+                    .CodigoPrestadorReps = CODIGO_REPS_PRUEBA,
+                    .NitPrestador = NIT_PRUEBA
                 }
 
                 ' 2. Datos fijos de prueba (ajustados para coincidir EXACTO con el registro oficial
@@ -200,7 +201,7 @@ Namespace Controles
                 ' 5. Armar Bundle (sin antecedentes: es un envío de prueba de conectividad)
                 Dim bundleJson As String = RDABundleBuilder.ConstruirBundlePaciente(
                     paciente, especialista, configPrueba, antecedentesPersonales:="", antecedentesFamiliares:="",
-                    nombreOrganizacion:="Gastrocaribe")
+                    nombreOrganizacion:=DRDA.NombrePrestador())
 
                 ' 6. Enviar RDA
                 Dim resultado = Await EnviarBundleHttp(bundleJson, configPrueba, token)

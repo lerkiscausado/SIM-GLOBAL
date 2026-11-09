@@ -39,7 +39,8 @@ Namespace Utilidades
         ''' Construye el Bundle completo de RDA-Consulta Externa y lo devuelve como texto JSON,
         ''' listo para enviar en el body del POST a {UrlBaseApi}/Composition/$enviar-rda-consulta
         ''' </summary>
-        ''' <param name="grupoServiciosCodigo">"01"=Consulta externa, "04"=Quirúrgico (día del procedimiento). Ver CodeSystem/GrupoServicios.</param>
+        ''' <param name="grupoServiciosCodigo">Siempre "01"=Consulta externa: el perfil EncounterAmbulatoryRDA lo fija (error 1008 con otro valor, confirmado en sandbox 2026-11-08). Ver CodeSystem/GrupoServicios.</param>
+        ''' <param name="cupsConsultaCodigo">Encounter.serviceType: SOLO CUPS de consulta (ValueSet CUPSConsultationCodes). En un encuentro de procedimiento va el CUPS de consulta del especialista.</param>
         ''' <param name="cupsProcedimientoCodigo">Opcional: CUPS del procedimiento realizado/ordenado (ej. endoscopia). Si se omite, la sección "Órdenes" queda con emptyReason.</param>
         Public Function ConstruirBundleConsultaExterna(
             paciente As Usuarios,

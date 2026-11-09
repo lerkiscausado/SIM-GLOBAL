@@ -47,6 +47,27 @@ Namespace Controles
             End Try
         End Function
 
+        ''' <summary>
+        ''' Nombre del prestador para Organization.name / Location.name del RDA, leído de la
+        ''' tabla 'empresa' (antes estaba fijo como "Gastrocaribe" en el código). Si no se
+        ''' puede leer, devuelve "IPS" para no bloquear el envío.
+        ''' </summary>
+        Public Shared Function NombrePrestador() As String
+            Try
+                Using conn As OdbcConnection = ConexionODBC.Open()
+                    Using comando As New OdbcCommand("SELECT nombre FROM empresa ORDER BY id LIMIT 1", conn)
+                        Dim valor As Object = comando.ExecuteScalar()
+                        If valor IsNot Nothing AndAlso Not IsDBNull(valor) AndAlso Not String.IsNullOrWhiteSpace(valor.ToString()) Then
+                            Return valor.ToString().Trim()
+                        End If
+                    End Using
+                End Using
+            Catch
+                ' Se usa el valor por defecto.
+            End Try
+            Return "IPS"
+        End Function
+
         Public Function Guardar(ByVal _ConfigInteropApi As ConfigInteropApi) As Boolean
             Dim conn As OdbcConnection = Nothing
             Try

@@ -13,13 +13,27 @@ Namespace Controles
     ''' </summary>
     Public Class DRDAConsultaExterna
 
+        ' ── Valores del prestador GASTROLAP (validados en el sandbox de MinSalud el 2026-11-08) ──
+        ' Servicio habilitado REPS de la sede 1300102449-01 (CodeSystem REPShealthcareServices).
+        ' Pendiente confirmar con el prestador que 316 es el servicio habilitado real.
+        Private Const REPS_SERVICIO_CODIGO As String = "316"
+        Private Const REPS_SERVICIO_TEXTO As String = "GASTROENTEROLOGIA"
+        ' CUPS de consulta del especialista que se reporta en Encounter.serviceType cuando el
+        ' encuentro es un procedimiento (el perfil solo acepta CUPS de consulta ahí; el CUPS
+        ' real del procedimiento va en ServiceRequest.code).
+        Private Const CUPS_CONSULTA_ESPECIALISTA As String = "890246"
+        Private Const CUPS_CONSULTA_ESPECIALISTA_TEXTO As String = "CONSULTA DE PRIMERA VEZ POR ESPECIALISTA EN GASTROENTEROLOGÍA"
+
         ''' <summary>
         ''' Envía el RDA-Consulta Externa en segundo plano, sin bloquear el flujo clínico.
         ''' Mismo patrón que DRDAPaciente.EnviarEnSegundoPlano.
         ''' </summary>
-        Public Shared Async Sub EnviarEnSegundoPlano(idOrden As Integer, idUsuario As Integer, idEspecialista As Integer, Optional onProgreso As Action(Of String) = Nothing)
+        ''' <param name="idDetalleOrden">Opcional: detalle_orden exacto a reportar (ej. la endoscopia firmada en frmEndoscopiaGL).</param>
+        ''' <param name="tipoPreferido">Opcional: si no se da idDetalleOrden, se prefiere el detalle de este tipo ('C' consulta / 'P' procedimiento).</param>
+        Public Shared Async Sub EnviarEnSegundoPlano(idOrden As Integer, idUsuario As Integer, idEspecialista As Integer, Optional onProgreso As Action(Of String) = Nothing,
+                                                     Optional idDetalleOrden As Integer = 0, Optional tipoPreferido As String = Nothing)
             Try
-                Await EnviarRDAConsultaExternaAsync(idOrden, idUsuario, idEspecialista, onProgreso)
+                Await EnviarRDAConsultaExternaAsync(idOrden, idUsuario, idEspecialista, onProgreso, idDetalleOrden, tipoPreferido)
             Catch
                 ' Silenciado a propósito: el detalle del error ya quedó registrado en rda_envios.
             End Try
@@ -27,10 +41,12 @@ Namespace Controles
 
         ''' <summary>
         ''' Envía el RDA-Consulta Externa real, a partir de los datos guardados de la orden.
-        ''' Determina automáticamente si es una consulta (GrupoServicios=01) o el día del
-        ''' procedimiento (GrupoServicios=04) según detalle_orden.tipo ('C' o 'P').
+        ''' Según detalle_orden.tipo ('C' consulta / 'P' procedimiento) decide si el CUPS de la
+        ''' orden va en Encounter.serviceType (consulta) o en ServiceRequest.code (procedimiento).
+        ''' GrupoServicios siempre es "01" (fijado por el perfil EncounterAmbulatoryRDA).
         ''' </summary>
-        Public Shared Async Function EnviarRDAConsultaExternaAsync(idOrden As Integer, idUsuario As Integer, idEspecialista As Integer, Optional onProgreso As Action(Of String) = Nothing) As Task(Of Boolean)
+        Public Shared Async Function EnviarRDAConsultaExternaAsync(idOrden As Integer, idUsuario As Integer, idEspecialista As Integer, Optional onProgreso As Action(Of String) = Nothing,
+                                                                   Optional idDetalleOrden As Integer = 0, Optional tipoPreferido As String = Nothing) As Task(Of Boolean)
             Try
                 ' 1. Configuración
                 Dim config As ConfigInteropApi = DRDA.Cargar()
@@ -60,7 +76,7 @@ Namespace Controles
                 End If
 
                 ' 4. Datos de la orden (diagnóstico, CUPS, tipo consulta/procedimiento)
-                Dim detalle = CargarDetalleOrden(idOrden)
+                Dim detalle = CargarDetalleOrden(idOrden, idDetalleOrden, tipoPreferido)
                 If detalle Is Nothing Then
                     DRDAPaciente.RegistrarIntento(idOrden, False, $"No se encontró detalle_orden para id_orden={idOrden}.", Nothing, "RDA-CONSULTA-EXTERNA")
                     onProgreso?.Invoke("❌ No se encontró el detalle de la orden")
@@ -79,9 +95,17 @@ Namespace Controles
                 ' 6. Armar Bundle
                 onProgreso?.Invoke("Enviando RDA...")
                 Dim esProcedimiento As Boolean = detalle.Value.Tipo IsNot Nothing AndAlso detalle.Value.Tipo.Trim().ToUpperInvariant() = "P"
-                Dim grupoServiciosCodigo As String = If(esProcedimiento, "04", "01")
-                Dim grupoServiciosTexto As String = If(esProcedimiento, "Quirúrgico", "Consulta externa")
 
+                ' Validado contra el sandbox de MinSalud (pruebas GASTROLAP, 2026-11-08):
+                ' - EncounterAmbulatoryRDA fija Encounter.type GrupoServicios = "01" / "Consulta externa"
+                '   (error 1008 si se envía otro valor). Además, en el CodeSystem GrupoServicios el "04"
+                '   es "Quirúrgico", no apoyo diagnóstico. Por eso SIEMPRE va "01", también el día
+                '   del procedimiento.
+                ' - Encounter.serviceType solo acepta CUPS de consulta (ValueSet CUPSConsultationCodes,
+                '   error 6007 con un CUPS de procedimiento). El procedimiento (ej. endoscopia) va
+                '   únicamente en ServiceRequest.code (ValueSet CUPSProcedureCodes).
+                Dim cupsConsultaCodigo As String = If(esProcedimiento, CUPS_CONSULTA_ESPECIALISTA, detalle.Value.CupsCodigo)
+                Dim cupsConsultaTexto As String = If(esProcedimiento, CUPS_CONSULTA_ESPECIALISTA_TEXTO, detalle.Value.CupsTexto)
                 Dim cupsProcedimientoCodigo As String = If(esProcedimiento, detalle.Value.CupsCodigo, Nothing)
                 Dim cupsProcedimientoTexto As String = If(esProcedimiento, detalle.Value.CupsTexto, Nothing)
 
@@ -89,15 +113,15 @@ Namespace Controles
                     paciente:=paciente,
                     especialista:=especialista,
                     config:=config,
-                    nombreOrganizacion:="Gastrocaribe", ' TODO: si en el futuro se maneja multi-prestador, traer el nombre real de 'empresa' en vez de fijo.
+                    nombreOrganizacion:=DRDA.NombrePrestador(),
                     diagnosticoCie10Codigo:=detalle.Value.DiagnosticoCodigo,
                     diagnosticoCie10Texto:=detalle.Value.DiagnosticoTexto,
-                    cupsConsultaCodigo:=detalle.Value.CupsCodigo,
-                    cupsConsultaTexto:=detalle.Value.CupsTexto,
-                    grupoServiciosCodigo:=grupoServiciosCodigo,
-                    grupoServiciosTexto:=grupoServiciosTexto,
-                    repsHealthcareServiceCodigo:="329",
-                    repsHealthcareServiceTexto:="MEDICINA INTERNA",
+                    cupsConsultaCodigo:=cupsConsultaCodigo,
+                    cupsConsultaTexto:=cupsConsultaTexto,
+                    grupoServiciosCodigo:="01",
+                    grupoServiciosTexto:="Consulta externa",
+                    repsHealthcareServiceCodigo:=REPS_SERVICIO_CODIGO,
+                    repsHealthcareServiceTexto:=REPS_SERVICIO_TEXTO,
                     cupsProcedimientoCodigo:=cupsProcedimientoCodigo,
                     cupsProcedimientoTexto:=cupsProcedimientoTexto)
 
@@ -131,17 +155,26 @@ Namespace Controles
         ''' resueltos vía JOIN, y el tipo de orden ('C' consulta / 'P' procedimiento) para decidir
         ''' el GrupoServicios del RDA. Devuelve Nothing si no se encuentra ningún detalle_orden.
         ''' </summary>
-        Private Shared Function CargarDetalleOrden(idOrden As Integer) As (Tipo As String, CupsCodigo As String, CupsTexto As String, DiagnosticoCodigo As String, DiagnosticoTexto As String)?
+        Private Shared Function CargarDetalleOrden(idOrden As Integer, Optional idDetalleOrden As Integer = 0, Optional tipoPreferido As String = Nothing) As (Tipo As String, CupsCodigo As String, CupsTexto As String, DiagnosticoCodigo As String, DiagnosticoTexto As String)?
             Try
+                ' Una orden puede tener varios detalles (consulta 'C' y procedimiento 'P'): se toma
+                ' el detalle exacto si se indica, si no el del tipo preferido.
                 Dim query As String = "SELECT detalle_orden.tipo, detalle_orden.estado, detalle_orden.codigo_cups, cups.nombre_cups, " &
                     "detalle_orden.diagnostico1, diagnosticos.nombre_diagnostico " &
                     "FROM detalle_orden " &
                     "LEFT JOIN cups ON detalle_orden.codigo_cups = cups.codigo_cups " &
                     "LEFT JOIN diagnosticos ON detalle_orden.diagnostico1 = diagnosticos.codigo_diagnostico " &
-                    "WHERE detalle_orden.id_orden = ? LIMIT 1"
+                    If(idDetalleOrden > 0,
+                       "WHERE detalle_orden.id = ? LIMIT 1",
+                       "WHERE detalle_orden.id_orden = ? ORDER BY (IFNULL(detalle_orden.tipo,'C') = ?) DESC, detalle_orden.id ASC LIMIT 1")
                 Using conn As OdbcConnection = ConexionODBC.Open()
                     Using comando As New OdbcCommand(query, conn)
-                        comando.Parameters.AddWithValue("?", idOrden.ToString())
+                        If idDetalleOrden > 0 Then
+                            comando.Parameters.AddWithValue("?", idDetalleOrden.ToString())
+                        Else
+                            comando.Parameters.AddWithValue("?", idOrden.ToString())
+                            comando.Parameters.AddWithValue("?", If(String.IsNullOrWhiteSpace(tipoPreferido), "C", tipoPreferido.Trim().ToUpperInvariant()))
+                        End If
                         Using reader As OdbcDataReader = comando.ExecuteReader()
                             If reader.Read() Then
                                 ' Los CIE-10 en RDA van sin punto (ej. "A013", no "A01.3").
@@ -164,7 +197,7 @@ Namespace Controles
 
         ''' <summary>
         ''' Envía un RDA-Consulta Externa de prueba: paciente Fabián Suárez, especialista Dra.
-        ''' Yovelis Martínez, IPS Gastrocaribe, diagnóstico A01.3, consulta CUPS 890246.
+        ''' Dr. Jaime Bonfante, IPS GASTROLAP, diagnóstico K21.9, consulta CUPS 890246.
         ''' NOTA: el código CUPS del PROCEDIMIENTO (endoscopia) no se incluye por ahora porque el
         ''' catálogo CUPS del sandbox de MinSalud es un subconjunto reducido que no reconoce los
         ''' códigos reales de endoscopia (451301/483600/451600) - pendiente de escalar a soporte.
@@ -178,8 +211,8 @@ Namespace Controles
                 End If
                 Dim configId As Integer = If(config.Id > 0, config.Id, 1)
 
-                Const CODIGO_REPS_GASTROCARIBE As String = "1300102098"
-                Const NIT_GASTROCARIBE As String = "900270916"
+                Const CODIGO_REPS_PRUEBA As String = "1300102449" ' GASTROLAP S.A.S. (REPS verificado en sandbox 2026-11-08)
+                Const NIT_PRUEBA As String = "900329923"
                 Dim configPrueba As New ConfigInteropApi With {
                     .Id = config.Id,
                     .Ambiente = config.Ambiente,
@@ -189,11 +222,11 @@ Namespace Controles
                     .SubscriptionKey = config.SubscriptionKey,
                     .UrlAuthServer = config.UrlAuthServer,
                     .UrlBaseApi = config.UrlBaseApi,
-                    .CodigoPrestadorReps = CODIGO_REPS_GASTROCARIBE,
-                    .NitPrestador = NIT_GASTROCARIBE
+                    .CodigoPrestadorReps = CODIGO_REPS_PRUEBA,
+                    .NitPrestador = NIT_PRUEBA
                 }
 
-                ' 2. Datos fijos de prueba (verificados contra MPI/RETHUS/REPS el 2026-09-09)
+                ' 2. Datos fijos de prueba (verificados contra MPI/RETHUS/REPS; Dr. Bonfante en RETHUS el 2026-11-08)
                 Dim paciente As New Usuarios With {
                     .CodigotipoIdentificacion = "CC",
                     .Identificacion = "1101209317",
@@ -209,12 +242,12 @@ Namespace Controles
 
                 Dim especialista As New Especialista With {
                     .IdTipoIdentificacion = "CC",
-                    .Identificacion = "1047365746",
-                    .Nombre = "Yovelis Paola Martinez Oquendo",
-                    .PrimerNombre = "Yovelis",
-                    .SegundoNombre = "Paola",
-                    .PrimerApellido = "Martinez",
-                    .SegundoApellido = "Oquendo"
+                    .Identificacion = "73106055",
+                    .Nombre = "JAIME JOSE BONFANTE MOLINARES",
+                    .PrimerNombre = "JAIME",
+                    .SegundoNombre = "JOSE",
+                    .PrimerApellido = "BONFANTE",
+                    .SegundoApellido = "MOLINARES"
                 }
 
                 ' 3. Token vigente
@@ -229,15 +262,15 @@ Namespace Controles
                     paciente:=paciente,
                     especialista:=especialista,
                     config:=configPrueba,
-                    nombreOrganizacion:="Gastrocaribe",
-                    diagnosticoCie10Codigo:="A013",
-                    diagnosticoCie10Texto:="FIEBRE PARATIFOIDEA C",
+                    nombreOrganizacion:=DRDA.NombrePrestador(),
+                    diagnosticoCie10Codigo:="K219",
+                    diagnosticoCie10Texto:="ENFERMEDAD DEL REFLUJO GASTROESOFAGICO SIN ESOFAGITIS",
                     cupsConsultaCodigo:="890246",
                     cupsConsultaTexto:="CONSULTA DE PRIMERA VEZ POR ESPECIALISTA EN GASTROENTEROLOGÍA",
                     grupoServiciosCodigo:="01",
                     grupoServiciosTexto:="Consulta externa",
-                    repsHealthcareServiceCodigo:="329",
-                    repsHealthcareServiceTexto:="MEDICINA INTERNA")
+                    repsHealthcareServiceCodigo:=REPS_SERVICIO_CODIGO,
+                    repsHealthcareServiceTexto:=REPS_SERVICIO_TEXTO)
 
                 ' 5. Enviar
                 Dim urlEnvio As String = configPrueba.UrlBaseApi.TrimEnd("/"c) & "/Composition/$enviar-rda-consulta"
