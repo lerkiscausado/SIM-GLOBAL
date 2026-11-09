@@ -51,6 +51,11 @@ Public Class frmSesion
     ' ─────────────────────────────────────────────
     ' LOAD
     ' ─────────────────────────────────────────────
+    Private Sub frmSesion_Shown(sender As Object, e As EventArgs) Handles MyBase.Shown
+        My.MyApplication.CerrarPresentacion()
+        Me.Activate()
+    End Sub
+
     Private Sub frmSesion_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         ' Skin predeterminado
         DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle("Office 2013")
