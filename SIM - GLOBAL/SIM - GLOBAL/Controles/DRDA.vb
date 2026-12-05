@@ -1,4 +1,4 @@
-﻿﻿Imports SIM___GLOBAL.My.Controles
+﻿Imports SIM___GLOBAL.My.Controles
 Imports System.Data.Common
 Imports System.Data.Odbc
 Imports SIM___GLOBAL.Modelo
