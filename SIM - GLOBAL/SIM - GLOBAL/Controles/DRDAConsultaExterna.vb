@@ -51,7 +51,7 @@ Namespace Controles
                 ' 1. Configuración
                 Dim config As ConfigInteropApi = DRDA.Cargar()
                 If config Is Nothing Then
-                    DRDAPaciente.RegistrarIntento(idOrden, False, "Sin configuración de interoperabilidad RDA.", Nothing, "RDA-CONSULTA-EXTERNA")
+                    DRDAPaciente.RegistrarIntento(idOrden, False, "Sin configuración de interoperabilidad RDA: no se pudo leer config_interop_api después de 3 intentos (tabla vacía o base de datos no disponible).", Nothing, "RDA-CONSULTA-EXTERNA")
                     onProgreso?.Invoke("❌ No hay configuración de interoperabilidad RDA")
                     Return False
                 End If
@@ -87,7 +87,7 @@ Namespace Controles
                 Dim _dRDA As New DRDA
                 Dim token As String = Await _dRDA.TraerToken(configId)
                 If String.IsNullOrWhiteSpace(token) Then
-                    DRDAPaciente.RegistrarIntento(idOrden, False, "No fue posible obtener un token de MinSalud.", Nothing, "RDA-CONSULTA-EXTERNA")
+                    DRDAPaciente.RegistrarIntento(idOrden, False, "No fue posible obtener un token de MinSalud (revisar credenciales en Interoperabilidad RDA). " & _dRDA.UltimoError, Nothing, "RDA-CONSULTA-EXTERNA")
                     onProgreso?.Invoke("❌ No fue posible obtener el token de MinSalud")
                     Return False
                 End If
@@ -146,15 +146,28 @@ Namespace Controles
 
                         If Not response.IsSuccessStatusCode AndAlso intento = 1 Then
                             Dim oficial As String = DisplayOficialCie10(cuerpo, detalle.Value.DiagnosticoCodigo)
+                            If oficial IsNot Nothing AndAlso EsTituloDeCapitulo(oficial) Then
+                                ' MinSalud propone como "texto oficial" el título del capítulo CIE-10
+                                ' (pasa con K580, K85X, M45X en el sandbox). No se reintenta: el RDA
+                                ' quedaría con un diagnóstico de texto incorrecto. Queda rechazado
+                                ' para revisión y reporte a MinSalud.
+                                DRDAPaciente.RegistrarIntento(idOrden, False,
+                                    "No se reintentó: MinSalud propone como descripción del CIE-10 " & detalle.Value.DiagnosticoCodigo &
+                                    " el título de un capítulo ('" & oficial & "'), lo que dejaría un diagnóstico incorrecto en el RDA. " &
+                                    "Reportar a MinSalud. Respuesta: " & cuerpo,
+                                    CInt(response.StatusCode), "RDA-CONSULTA-EXTERNA", bundleJson)
+                                onProgreso?.Invoke($"❌ MinSalud rechazó el RDA (HTTP {CInt(response.StatusCode)})")
+                                Return False
+                            End If
                             If oficial IsNot Nothing AndAlso oficial <> diagnosticoTexto Then
-                                DRDAPaciente.RegistrarIntento(idOrden, False, cuerpo, CInt(response.StatusCode), "RDA-CONSULTA-EXTERNA")
+                                DRDAPaciente.RegistrarIntento(idOrden, False, cuerpo, CInt(response.StatusCode), "RDA-CONSULTA-EXTERNA", bundleJson)
                                 onProgreso?.Invoke("Corrigiendo descripción CIE-10 y reintentando...")
                                 diagnosticoTexto = oficial
                                 Continue For
                             End If
                         End If
 
-                        DRDAPaciente.RegistrarIntento(idOrden, response.IsSuccessStatusCode, cuerpo, CInt(response.StatusCode), "RDA-CONSULTA-EXTERNA")
+                        DRDAPaciente.RegistrarIntento(idOrden, response.IsSuccessStatusCode, cuerpo, CInt(response.StatusCode), "RDA-CONSULTA-EXTERNA", bundleJson)
                         onProgreso?.Invoke(If(response.IsSuccessStatusCode, "✅ Envío exitoso", $"❌ MinSalud rechazó el RDA (HTTP {CInt(response.StatusCode)})"))
                         Return response.IsSuccessStatusCode
                     End Using
@@ -173,6 +186,15 @@ Namespace Controles
         ''' 'http://hl7.org/fhir/sid/icd-10' has incorrect display '...', should be '...'"
         ''' y devuelve el display oficial para ese código (Nothing si no aparece).
         ''' </summary>
+        ''' <summary>
+        ''' True si el texto es el título de un capítulo CIE-10, p. ej.
+        ''' "ENFERMEDADES DEL SISTEMA DIGESTIVO (K00-K93)", y no la descripción de un código.
+        ''' </summary>
+        Private Shared Function EsTituloDeCapitulo(texto As String) As Boolean
+            If String.IsNullOrWhiteSpace(texto) Then Return False
+            Return System.Text.RegularExpressions.Regex.IsMatch(texto.Trim(), "\(\s*[A-Z]\d{2}\s*-\s*[A-Z]\d{2}\s*\)\s*$")
+        End Function
+
         Private Shared Function DisplayOficialCie10(respuestaJson As String, codigo As String) As String
             If String.IsNullOrWhiteSpace(respuestaJson) OrElse String.IsNullOrWhiteSpace(codigo) Then Return Nothing
             Try
@@ -252,6 +274,9 @@ Namespace Controles
                 Dim config As ConfigInteropApi = DRDA.Cargar()
                 If config Is Nothing Then
                     Return "❌ No se encontró configuración de Interoperabilidad RDA. Ve a la pantalla 'Interoperabilidad RDA' y guarda las credenciales primero."
+                End If
+                If DRDA.NormalizarAmbiente(config.Ambiente) = DRDA.AMBIENTE_PRODUCCION Then
+                    Return "❌ El ambiente activo es PRODUCCIÓN: los envíos de prueba solo se permiten cuando el ambiente activo es Sandbox."
                 End If
                 Dim configId As Integer = If(config.Id > 0, config.Id, 1)
 

@@ -18,7 +18,7 @@ Namespace Utilidades
                     {"grant_type", "client_credentials"},
                     {"client_id", config.ClientId},
                     {"client_secret", config.ClientSecret},
-                    {"scope", "api://ca9a5155-3135-4e44-a644-b92175eb4d21/.default"}
+                    {"scope", If(String.IsNullOrWhiteSpace(config.Scope), SIM___GLOBAL.Controles.DRDA.SCOPE_POR_DEFECTO, config.Scope.Trim())}
                 }
                 Dim content As New FormUrlEncodedContent(valoresPost)
 

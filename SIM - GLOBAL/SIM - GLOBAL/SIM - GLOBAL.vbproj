@@ -2415,6 +2415,7 @@
     <None Include="Sql\rda_envios_composition_id.sql" />
     <None Include="Sql\resolucion3100_inalterabilidad_historia.sql" />
     <None Include="Sql\rda_migracion_consolidada_idempotente.sql" />
+    <None Include="Sql\rda_paso_produccion.sql" />
   </ItemGroup>
   <Import Project="..\packages\Accord.Video.FFMPEG.3.8.0\build\Accord.Video.FFMPEG.targets" Condition="Exists('..\packages\Accord.Video.FFMPEG.3.8.0\build\Accord.Video.FFMPEG.targets')" />
 </Project>

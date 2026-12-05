@@ -49,6 +49,12 @@
         ''' </summary>
         Public Property NitPrestador As String
 
+        ''' <summary>
+        ''' Scope OAuth2 de la API de MinSalud (ej. api://&lt;id&gt;/.default). Puede ser distinto
+        ''' en sandbox y en producción. Si está vacío se usa DRDA.SCOPE_POR_DEFECTO (sandbox).
+        ''' </summary>
+        Public Property Scope As String
+
         Public Property Estado As Boolean = True
         Public Property FechaRegistro As DateTime = DateTime.Now
         Public Property FechaActualizacion As DateTime = DateTime.Now
