@@ -33,6 +33,9 @@ Public Class frmHistorialRDA
 
     Private WithEvents cmbPeriodo As New ComboBox()
     Private WithEvents cmbEstado As New ComboBox()
+    Private WithEvents cmbAmbiente As New ComboBox()
+    ''' <summary>Ambiente que usan hoy los envíos (SANDBOX / PRODUCCION). Lo enviado a otro ambiente queda solo como soporte.</summary>
+    Private ambienteActivo As String = ""
     Private WithEvents txtBuscar As New TextBox()
     Private WithEvents btnActualizar As New Button()
 
@@ -86,6 +89,16 @@ Public Class frmHistorialRDA
             .ForeColor = Color.FromArgb(220, 232, 245), .AutoSize = True, .Location = New Point(18, 36)}
         pnlEncabezado.Controls.Add(titulo)
         pnlEncabezado.Controls.Add(subtitulo)
+
+        ' Distintivo del ambiente al que se están enviando los RDA en este momento.
+        Dim activo As String = DRDA.AmbienteActivo()
+        Dim distintivo As New Label With {
+            .Text = If(activo = DRDA.AMBIENTE_PRODUCCION, "  ● PRODUCCIÓN  ", If(activo = "", "  SIN CONFIGURACIÓN  ", "  ● PRUEBAS (SANDBOX)  ")),
+            .Font = New Font("Segoe UI", 9.0!, FontStyle.Bold),
+            .ForeColor = Color.White,
+            .BackColor = If(activo = DRDA.AMBIENTE_PRODUCCION, colorVerde, Color.FromArgb(214, 137, 16)),
+            .AutoSize = True, .Location = New Point(420, 12)}
+        pnlEncabezado.Controls.Add(distintivo)
     End Sub
 
     Private Sub ConstruirTarjetas()
@@ -142,10 +155,22 @@ Public Class frmHistorialRDA
 
         Dim lblBuscar As New Label With {.Text = "Buscar:", .AutoSize = True, .Location = New Point(478, 14)}
         txtBuscar.Location = New Point(530, 10)
-        txtBuscar.Width = 260
+        txtBuscar.Width = 200
+
+        ' Ambiente: por defecto se ve solo el ambiente activo. Lo enviado al sandbox antes de
+        ' pasar a producción se conserva como soporte y se puede consultar eligiendo "Pruebas".
+        ambienteActivo = DRDA.AmbienteActivo()
+        Dim lblAmbiente As New Label With {.Text = "Ambiente:", .AutoSize = True, .Location = New Point(746, 14)}
+        cmbAmbiente.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbAmbiente.Items.AddRange(New Object() {"Producción", "Pruebas (sandbox)", "Todos"})
+        cmbAmbiente.SelectedIndex = If(ambienteActivo = DRDA.AMBIENTE_PRODUCCION, 0, 1)
+        cmbAmbiente.Location = New Point(810, 10)
+        cmbAmbiente.Width = 140
+        pnlFiltros.Controls.Add(lblAmbiente)
+        pnlFiltros.Controls.Add(cmbAmbiente)
 
         btnActualizar.Text = "↻  Actualizar"
-        btnActualizar.Location = New Point(806, 8)
+        btnActualizar.Location = New Point(964, 8)
         btnActualizar.Size = New Size(110, 28)
         EstiloBoton(btnActualizar, colorAzul)
 
@@ -294,6 +319,7 @@ Public Class frmHistorialRDA
         datos.Columns.Add("composition", GetType(String))
         datos.Columns.Add("detalle", GetType(String))
         datos.Columns.Add("codigoHttp", GetType(String))
+        datos.Columns.Add("ambiente", GetType(String))
 
         If origen.Columns.Contains("Error") Then
             grilla.DataSource = Nothing
@@ -326,6 +352,7 @@ Public Class frmHistorialRDA
             nueva("composition") = If(IsDBNull(fila("composition_id")), "", fila("composition_id").ToString())
             nueva("detalle") = detalle
             nueva("codigoHttp") = codigoHttp
+            nueva("ambiente") = If(origen.Columns.Contains("ambiente") AndAlso Not IsDBNull(fila("ambiente")), DRDA.NormalizarAmbiente(fila("ambiente").ToString()), DRDA.AMBIENTE_SANDBOX)
             datos.Rows.Add(nueva)
         Next
 
@@ -450,6 +477,10 @@ Public Class frmHistorialRDA
             Case 2 : desde = Date.Today.AddDays(-29)
         End Select
         If desde.HasValue Then condiciones.Add("fecha >= #" & desde.Value.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture) & "#")
+        Select Case cmbAmbiente.SelectedIndex
+            Case 0 : condiciones.Add("ambiente = '" & DRDA.AMBIENTE_PRODUCCION & "'")
+            Case 1 : condiciones.Add("ambiente = '" & DRDA.AMBIENTE_SANDBOX & "'")
+        End Select
 
         ' Las tarjetas cuentan sobre el periodo (sin el filtro de estado ni la búsqueda).
         ActualizarTarjetas(String.Join(" AND ", condiciones))
@@ -502,7 +533,7 @@ Public Class frmHistorialRDA
 
 #Region "Eventos"
 
-    Private Sub Filtros_Changed(sender As Object, e As EventArgs) Handles cmbPeriodo.SelectedIndexChanged, cmbEstado.SelectedIndexChanged, txtBuscar.TextChanged
+    Private Sub Filtros_Changed(sender As Object, e As EventArgs) Handles cmbPeriodo.SelectedIndexChanged, cmbEstado.SelectedIndexChanged, cmbAmbiente.SelectedIndexChanged, txtBuscar.TextChanged
         AplicarFiltros()
     End Sub
 
@@ -552,15 +583,21 @@ Public Class frmHistorialRDA
         End If
         lblDetalleTitulo.Text = fila("estado").ToString().Trim() & "  ·  " & fila("documento").ToString()
         lblDetalleTitulo.ForeColor = ColorEstado(fila("estadoClave").ToString())
+        Dim ambienteFila As String = fila("ambiente").ToString()
         lblDetalleDatos.Text = $"Paciente: {fila("paciente")}  {fila("documentoPaciente")}      Orden: {fila("orden")}      " &
-                               $"Enviado: {CDate(fila("fecha")).ToString("dd/MM/yyyy h:mm tt", culturaCo)}"
+                               $"Enviado: {CDate(fila("fecha")).ToString("dd/MM/yyyy h:mm tt", culturaCo)}      " &
+                               "Ambiente: " & If(ambienteFila = DRDA.AMBIENTE_PRODUCCION, "Producción", "Pruebas (sandbox)") &
+                               If(ambienteFila <> ambienteActivo AndAlso ambienteActivo <> "", "  ·  solo soporte, no se reenvía", "")
         lblDetalleResultado.Text = fila("resultado").ToString()
         lblDetalleQueHacer.Text = "Qué hacer: " & fila("queHacer").ToString()
         HabilitarAcciones(fila)
     End Sub
 
     Private Sub HabilitarAcciones(fila As DataRowView)
-        btnReenviar.Enabled = fila IsNot Nothing AndAlso fila("estadoClave").ToString() = "ERROR" AndAlso Convert.ToInt32(fila("orden")) > 0
+        ' Solo se reenvían errores del ambiente activo: lo enviado al sandbox antes de pasar a
+        ' producción queda únicamente como soporte.
+        btnReenviar.Enabled = fila IsNot Nothing AndAlso fila("estadoClave").ToString() = "ERROR" AndAlso Convert.ToInt32(fila("orden")) > 0 AndAlso
+                              fila("ambiente").ToString() = ambienteActivo
         btnCopiarCodigo.Enabled = fila IsNot Nothing AndAlso fila("composition").ToString() <> ""
         btnTecnico.Enabled = fila IsNot Nothing AndAlso fila("detalle").ToString() <> ""
         btnReenviar.BackColor = If(btnReenviar.Enabled, colorAzul, Color.FromArgb(173, 181, 189))

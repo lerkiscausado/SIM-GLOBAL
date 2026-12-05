@@ -52,7 +52,7 @@ Namespace Controles
                 Dim _DRda As New DRDA
                 Dim config As ConfigInteropApi = _DRda.Cargar()
                 If config Is Nothing Then
-                    RegistrarIntento(idOrden, False, "Sin configuración de interoperabilidad RDA (Controles/DRDA -> config_interop_api vacío).")
+                    RegistrarIntento(idOrden, False, "Sin configuración de interoperabilidad RDA: no se pudo leer config_interop_api después de 3 intentos (tabla vacía o base de datos no disponible).")
                     onProgreso?.Invoke("❌ No hay configuración de interoperabilidad RDA")
                     Return False
                 End If
@@ -75,7 +75,7 @@ Namespace Controles
                 Dim dRDA As New DRDA
                 Dim token As String = Await dRDA.TraerToken(configId)
                 If String.IsNullOrWhiteSpace(token) Then
-                    RegistrarIntento(idOrden, False, "No fue posible obtener un token de MinSalud (revisar credenciales en Interoperabilidad RDA).")
+                    RegistrarIntento(idOrden, False, "No fue posible obtener un token de MinSalud (revisar credenciales en Interoperabilidad RDA). " & dRDA.UltimoError)
                     onProgreso?.Invoke("❌ No fue posible obtener el token de MinSalud")
                     Return False
                 End If
@@ -108,7 +108,7 @@ Namespace Controles
                     nombreOrganizacion:=DRDA.NombrePrestador())
 
                 Dim resultado = Await EnviarBundleHttp(bundleJson, config, token)
-                RegistrarIntento(idOrden, resultado.Exitoso, resultado.Cuerpo, resultado.CodigoHttp)
+                RegistrarIntento(idOrden, resultado.Exitoso, resultado.Cuerpo, resultado.CodigoHttp, bundleEnviado:=bundleJson)
                 onProgreso?.Invoke(If(resultado.Exitoso, "✅ Envío exitoso", $"❌ MinSalud rechazó el RDA (HTTP {If(resultado.CodigoHttp.HasValue, resultado.CodigoHttp.Value.ToString(), "N/A")})"))
                 Return resultado.Exitoso
 
@@ -372,30 +372,38 @@ Namespace Controles
             ' Devuelve una clase (no una tupla): SIM-ENDOSCOPIA no referencia System.ValueTuple.
             Dim resultado As New EstadoHistoriaRDAInfo()
             If idOrden <= 0 Then Return resultado
-            Try
-                Dim query As String =
-                    "SELECT (SELECT IFNULL(MAX(hc.firmada), 0) FROM historia_clinica hc WHERE hc.id_orden = ?) AS firmada, " &
-                    "(SELECT COUNT(*) FROM rda_envios r WHERE r.id_orden = ? AND r.exitoso = 1) AS ok, " &
-                    "(SELECT COUNT(*) FROM rda_envios r WHERE r.id_orden = ? AND r.exitoso = 0 AND NOT EXISTS " &
-                    "(SELECT 1 FROM rda_envios r2 WHERE r2.id_orden = r.id_orden AND r2.tipo_documento = r.tipo_documento " &
-                    "AND r2.exitoso = 1 AND r2.id > r.id)) AS errores"
-                Using conn As OdbcConnection = ConexionODBC.Open()
-                    Using comando As New OdbcCommand(query, conn)
-                        For i As Integer = 1 To 3
-                            comando.Parameters.AddWithValue("?" & i, idOrden)
-                        Next
-                        Using reader As OdbcDataReader = comando.ExecuteReader()
-                            If reader.Read() Then
-                                resultado.Firmada = Convert.ToInt32(reader("firmada")) = 1
-                                resultado.EnviosOk = Convert.ToInt32(reader("ok"))
-                                resultado.ErroresPendientes = Convert.ToInt32(reader("errores"))
-                            End If
+            ' Solo cuentan los envíos del ambiente ACTIVO: con producción activa, lo que se envió
+            ' al sandbox (solo soporte) no se muestra como enviado ni como error pendiente.
+            Dim ambienteActivo As String = "(SELECT c.ambiente FROM config_interop_api c ORDER BY c.estado DESC, c.fecha_actualizacion DESC, c.id DESC LIMIT 1)"
+            Dim conAmbiente As String = " AND IFNULL(r.ambiente, 'SANDBOX') = " & ambienteActivo
+            For Each filtro As String In {conAmbiente, ""}
+                Try
+                    Dim query As String =
+                        "SELECT (SELECT IFNULL(MAX(hc.firmada), 0) FROM historia_clinica hc WHERE hc.id_orden = ?) AS firmada, " &
+                        "(SELECT COUNT(*) FROM rda_envios r WHERE r.id_orden = ? AND r.exitoso = 1" & filtro & ") AS ok, " &
+                        "(SELECT COUNT(*) FROM rda_envios r WHERE r.id_orden = ? AND r.exitoso = 0" & filtro & " AND NOT EXISTS " &
+                        "(SELECT 1 FROM rda_envios r2 WHERE r2.id_orden = r.id_orden AND r2.tipo_documento = r.tipo_documento " &
+                        "AND r2.exitoso = 1 AND r2.id > r.id)) AS errores"
+                    Using conn As OdbcConnection = ConexionODBC.Open()
+                        Using comando As New OdbcCommand(query, conn)
+                            For i As Integer = 1 To 3
+                                comando.Parameters.AddWithValue("?" & i, idOrden)
+                            Next
+                            Using reader As OdbcDataReader = comando.ExecuteReader()
+                                If reader.Read() Then
+                                    resultado.Firmada = Convert.ToInt32(reader("firmada")) = 1
+                                    resultado.EnviosOk = Convert.ToInt32(reader("ok"))
+                                    resultado.ErroresPendientes = Convert.ToInt32(reader("errores"))
+                                End If
+                            End Using
                         End Using
                     End Using
-                End Using
-            Catch
-                ' Si falta alguna tabla (migración no corrida) simplemente no se muestra estado RDA.
-            End Try
+                    Return resultado
+                Catch
+                    ' Sin la columna ambiente se reintenta sin ese filtro; si falta alguna tabla
+                    ' (migración no corrida) simplemente no se muestra estado RDA.
+                End Try
+            Next
             Return resultado
         End Function
 
@@ -412,26 +420,32 @@ Namespace Controles
         ''' </summary>
         Public Shared Function ListarEnviosHistorial(Optional maximoRegistros As Integer = 1000) As DataTable
             Dim tabla As New DataTable()
-            Dim columnas As String = "r.id, r.fecha_envio, r.tipo_documento, r.exitoso, r.codigo_http, r.id_orden, {0} AS composition_id, " &
+            Dim columnas As String = "r.id, r.fecha_envio, r.tipo_documento, r.exitoso, r.codigo_http, r.id_orden, {0} AS composition_id, {1} AS ambiente, " &
                 "TRIM(CONCAT_WS(' ', u.primer_nombre, u.segundo_nombre, u.primer_apellido, u.segundo_apellido)) AS paciente, " &
                 "CONCAT_WS(' ', u.id_tipo_identificacion, u.identificacion) AS documento_paciente, r.detalle, " &
                 "(SELECT COUNT(*) FROM rda_envios r2 WHERE r2.id_orden = r.id_orden AND r2.tipo_documento = r.tipo_documento " &
-                "AND r2.exitoso = 1 AND r2.id > r.id) AS corregido_despues " &
+                "AND r2.exitoso = 1 AND r2.id > r.id{2}) AS corregido_despues " &
                 "FROM rda_envios r " &
                 "LEFT JOIN ordenes o ON o.id = r.id_orden " &
                 "LEFT JOIN usuarios u ON u.id = o.id_usuario " &
                 "ORDER BY r.fecha_envio DESC, r.id DESC LIMIT " & maximoRegistros
-            For Each composicion As String In {"r.composition_id", "NULL"}
+            ' Variantes de la consulta, de la más completa a la más básica, según las columnas
+            ' que tenga la base: {composition_id, ambiente, filtro de "corregido" por ambiente}.
+            Dim variantes As String()() = {
+                New String() {"r.composition_id", "IFNULL(r.ambiente, 'SANDBOX')", " AND IFNULL(r2.ambiente, 'SANDBOX') = IFNULL(r.ambiente, 'SANDBOX')"},
+                New String() {"r.composition_id", "'SANDBOX'", ""},
+                New String() {"NULL", "'SANDBOX'", ""}}
+            For Each v As String() In variantes
                 Try
                     tabla = New DataTable()
                     Using conn As OdbcConnection = ConexionODBC.Open()
-                        Using adaptador As New OdbcDataAdapter(New OdbcCommand("SELECT " & String.Format(columnas, composicion), conn))
+                        Using adaptador As New OdbcDataAdapter(New OdbcCommand("SELECT " & String.Format(columnas, v(0), v(1), v(2)), conn))
                             adaptador.Fill(tabla)
                         End Using
                     End Using
                     Return tabla
                 Catch
-                    ' Sin la columna composition_id (migración no corrida) se reintenta con NULL.
+                    ' Faltan columnas (migración no corrida): se reintenta con la variante siguiente.
                 End Try
             Next
             tabla = New DataTable()
@@ -491,21 +505,46 @@ Namespace Controles
             Return tabla
         End Function
 
-        Public Shared Sub RegistrarIntento(idOrden As Integer, exitoso As Boolean, detalle As String, Optional codigoHttp As Integer? = Nothing, Optional tipoDocumento As String = "RDA-PACIENTE")
+        ''' <summary>
+        ''' Registra un intento de envío en rda_envios. Guarda además el AMBIENTE activo en ese
+        ''' momento (SANDBOX / PRODUCCION, tomado de config_interop_api) y, si se indica, el
+        ''' Bundle enviado (columna bundle_enviado) para poder diagnosticar un rechazo.
+        ''' Si la base aún no tiene esas columnas (falta Sql/rda_paso_produccion.sql) registra
+        ''' como antes, sin ellas.
+        ''' </summary>
+        Public Shared Sub RegistrarIntento(idOrden As Integer, exitoso As Boolean, detalle As String, Optional codigoHttp As Integer? = Nothing, Optional tipoDocumento As String = "RDA-PACIENTE",
+                                           Optional bundleEnviado As String = Nothing)
             Try
-                Dim query As String = "INSERT INTO rda_envios (id_orden, tipo_documento, exitoso, codigo_http, detalle, fecha_envio) " &
+                ' TEXT admite 64 KB; se deja margen para caracteres de varios bytes.
+                Dim detalleGuardar As String = If(detalle IsNot Nothing AndAlso detalle.Length > 20000, detalle.Substring(0, 20000), detalle)
+                Dim queryCompleta As String = "INSERT INTO rda_envios (id_orden, tipo_documento, exitoso, codigo_http, detalle, fecha_envio, ambiente, bundle_enviado) " &
+                                       "VALUES (?, ?, ?, ?, ?, NOW(), " &
+                                       "(SELECT c.ambiente FROM config_interop_api c ORDER BY c.estado DESC, c.fecha_actualizacion DESC, c.id DESC LIMIT 1), ?)"
+                Dim queryBasica As String = "INSERT INTO rda_envios (id_orden, tipo_documento, exitoso, codigo_http, detalle, fecha_envio) " &
                                        "VALUES (?, ?, ?, ?, ?, NOW())"
                 Dim idInsertado As Long = 0
                 Using conn As OdbcConnection = ConexionODBC.Open()
-                    Using comando As New OdbcCommand(query, conn)
-                        comando.Parameters.AddWithValue("?", idOrden)
-                        comando.Parameters.AddWithValue("?", tipoDocumento)
-                        comando.Parameters.AddWithValue("?", If(exitoso, 1, 0))
-                        comando.Parameters.AddWithValue("?", If(codigoHttp.HasValue, CObj(codigoHttp.Value), DBNull.Value))
-                        ' Se trunca el detalle para no exceder el ancho típico de un campo TEXT/VARCHAR grande.
-                        comando.Parameters.AddWithValue("?", If(detalle IsNot Nothing AndAlso detalle.Length > 4000, detalle.Substring(0, 4000), detalle))
-                        comando.ExecuteNonQuery()
-                    End Using
+                    Dim insertado As Boolean = False
+                    For Each query As String In {queryCompleta, queryBasica}
+                        Try
+                            Using comando As New OdbcCommand(query, conn)
+                                comando.Parameters.AddWithValue("?", idOrden)
+                                comando.Parameters.AddWithValue("?", tipoDocumento)
+                                comando.Parameters.AddWithValue("?", If(exitoso, 1, 0))
+                                comando.Parameters.AddWithValue("?", If(codigoHttp.HasValue, CObj(codigoHttp.Value), DBNull.Value))
+                                comando.Parameters.AddWithValue("?", If(detalleGuardar, CObj(DBNull.Value)))
+                                If query Is queryCompleta Then
+                                    comando.Parameters.AddWithValue("?", If(String.IsNullOrEmpty(bundleEnviado), CObj(DBNull.Value), bundleEnviado))
+                                End If
+                                comando.ExecuteNonQuery()
+                            End Using
+                            insertado = True
+                            Exit For
+                        Catch
+                            ' Sin las columnas ambiente/bundle_enviado: se intenta el INSERT básico.
+                        End Try
+                    Next
+                    If Not insertado Then Return
 
                     ' Id autogenerado de la fila que se acaba de insertar (para el UPDATE de abajo).
                     Try
