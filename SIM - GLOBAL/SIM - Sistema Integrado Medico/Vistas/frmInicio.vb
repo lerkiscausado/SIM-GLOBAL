@@ -1602,6 +1602,9 @@ Public Class frmInicio
         _Licencia = _DLicencia.Cargar(LicenciaG)
         Me.Text = "SIM  Sistema Integrado Medico - Licencia Autorizada a: " & _Licencia.NombreCliente
         lblUsers.Caption = NombreEmpleado
+        ' Datos para la pantalla de Soporte Técnico (también se abre desde la Ayuda).
+        SIM___GLOBAL.frmSoporte.LicenciaActual = LicenciaG & " - " & _Licencia.NombreCliente
+        SIM___GLOBAL.frmSoporte.UsuarioActual = NombreEmpleado
 
     End Sub
 
@@ -1919,8 +1922,9 @@ Public Class frmInicio
     End Sub
 
     Private Sub bbiAyudaProducto_ItemClick(sender As Object, e As DevExpress.XtraBars.ItemClickEventArgs) Handles bbiAyudaProducto.ItemClick
-        Dim _frmOpen As New SIM___GLOBAL.frmPruebaJson
-        _frmOpen.ShowDialog()
+        ' Manual de usuario (antes abría la pantalla de prueba frmPruebaJson).
+        ' Abre en el capítulo de la pantalla activa, si tiene uno.
+        SIM___GLOBAL.frmAyuda.Mostrar(If(Me.ActiveMdiChild IsNot Nothing, Me.ActiveMdiChild.Name, Nothing))
     End Sub
 
     Private Sub bbiEquipos_ItemClick(sender As Object, e As DevExpress.XtraBars.ItemClickEventArgs) Handles bbiEquiposApoyo.ItemClick
@@ -2152,12 +2156,23 @@ Public Class frmInicio
     End Sub
 
     Private Sub bbiSoporteTecnico_ItemClick(sender As Object, e As DevExpress.XtraBars.ItemClickEventArgs) Handles bbiSoporteTecnico.ItemClick
-        Dim _frmOpen As New SIM___GLOBAL.frmPrueba3
-        _frmOpen.ShowDialog()
+        ' Soporte técnico (antes abría la pantalla de prueba frmPrueba3 de la API Factus).
+        Try
+            Dim lic As SIM___GLOBAL.Modelo.Licencias = New SIM___GLOBAL.Controles.DLicencias().Cargar(LicenciaG)
+            SIM___GLOBAL.frmSoporte.LicenciaActual = LicenciaG & If(lic IsNot Nothing AndAlso Not String.IsNullOrEmpty(lic.NombreCliente), " - " & lic.NombreCliente, "")
+        Catch
+            SIM___GLOBAL.frmSoporte.LicenciaActual = LicenciaG
+        End Try
+        SIM___GLOBAL.frmSoporte.UsuarioActual = NombreEmpleado & If(String.IsNullOrEmpty(IdEmpleadoG), "", " (id " & IdEmpleadoG & ")")
+        Dim _frmOpen As New SIM___GLOBAL.frmSoporte
+        _frmOpen.Show(Me)
     End Sub
 
     Private Sub bbiTutoriales_ItemClick(sender As Object, e As DevExpress.XtraBars.ItemClickEventArgs) Handles bbiTutoriales.ItemClick
-        _funciones.Imprimir(IDOrdenG, IDDetalleOrdenG, Estudio, LicenciaG)
+        ' Pendiente: tutoriales en video. Antes ejecutaba una prueba de impresión de la orden actual.
+        MessageBox.Show("Los tutoriales en video estarán disponibles próximamente." & Environment.NewLine &
+                        "Mientras tanto puede consultar el manual en Ayuda de Producto (o pulsando F1).",
+                        "Tutoriales en video", MessageBoxButtons.OK, MessageBoxIcon.Information)
     End Sub
 
     Private Sub bbiOrtodoncia_ItemClick(sender As Object, e As DevExpress.XtraBars.ItemClickEventArgs) Handles bbiOrtodoncia.ItemClick

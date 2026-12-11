@@ -48,11 +48,34 @@ Namespace Utilidades
                     If EsFormularioDelSIM(f) Then
                         AgregarEncabezado(f)
                         Aplicar(f)
+                        ActivarTeclaAyuda(f)
                         AddHandler f.FormClosed, Sub() yaAplicados.Remove(id)
                     End If
                 Next
             Catch
                 ' Application.OpenForms puede cambiar mientras se recorre; se reintenta en el próximo Idle.
+            End Try
+        End Sub
+
+        ''' <summary>F1 en cualquier formulario del SIM abre el manual en el capítulo de esa pantalla.</summary>
+        Private Sub ActivarTeclaAyuda(f As Form)
+            Try
+                f.KeyPreview = True
+                AddHandler f.KeyDown, AddressOf TeclaAyuda
+            Catch
+            End Try
+        End Sub
+
+        Private Sub TeclaAyuda(sender As Object, e As KeyEventArgs)
+            If e.KeyCode <> Keys.F1 OrElse e.Modifiers <> Keys.None Then Return
+            e.Handled = True
+            e.SuppressKeyPress = True
+            Try
+                Dim f As Form = TryCast(sender, Form)
+                ' En la ventana principal (MDI) se toma la pantalla hija activa.
+                If f IsNot Nothing AndAlso f.IsMdiContainer AndAlso f.ActiveMdiChild IsNot Nothing Then f = f.ActiveMdiChild
+                Global.SIM___GLOBAL.frmAyuda.Mostrar(If(f IsNot Nothing, f.Name, Nothing))
+            Catch
             End Try
         End Sub
 

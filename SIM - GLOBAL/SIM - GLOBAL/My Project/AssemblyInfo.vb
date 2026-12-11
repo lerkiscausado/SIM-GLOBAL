@@ -10,7 +10,7 @@ Imports System.Runtime.InteropServices
 
 <Assembly: AssemblyTitle("SIM - GLOBAL")>
 <Assembly: AssemblyDescription("")>
-<Assembly: AssemblyCompany("")>
+<Assembly: AssemblyCompany("Ados Software y Diseños S.A.S.")>
 <Assembly: AssemblyProduct("SIM - GLOBAL")>
 <Assembly: AssemblyCopyright("Copyright © 2018-2026")>
 <Assembly: AssemblyTrademark("")>

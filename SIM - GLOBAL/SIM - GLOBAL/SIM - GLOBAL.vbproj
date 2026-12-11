@@ -922,6 +922,7 @@
     <Compile Include="Utilidades\EstiloSIM.vb" />
     <Compile Include="Utilidades\Funciones.vb" />
     <Compile Include="Utilidades\InteropAuthService.vb" />
+    <Compile Include="Utilidades\MarkdownHtml.vb" />
     <Compile Include="Utilidades\RDAConsultaExternaBuilder.vb" />
     <Compile Include="Utilidades\RDABundleBuilder.vb" />
     <Compile Include="Utilidades\RDATextParser.vb" />
@@ -1367,6 +1368,12 @@
       <DependentUpon>frmRDA.vb</DependentUpon>
     </Compile>
     <Compile Include="Vistas\frmHistorialRDA.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Vistas\frmAyuda.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Vistas\frmSoporte.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Vistas\frmToastRDA.vb">
@@ -2001,6 +2008,11 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Vistas\frmPruebaPrivilegios.resx">
       <DependentUpon>frmPruebaPrivilegios.vb</DependentUpon>
+    </EmbeddedResource>
+    <!-- Manual de usuario (Ayuda de Producto): todos los .md de Documentacion\manual van dentro de la DLL -->
+    <EmbeddedResource Include="..\Documentacion\manual\*.md">
+      <Link>Manual\%(Filename)%(Extension)</Link>
+      <LogicalName>SIM.Manual.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="Vistas\frmHistorialRDA.resx">
       <DependentUpon>frmHistorialRDA.vb</DependentUpon>

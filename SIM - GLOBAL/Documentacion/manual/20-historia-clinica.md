@@ -1,0 +1,64 @@
+<!-- seccion: ARCHIVO | orden: 20 | pantallas: frmHistoria, frmHistoriaGL -->
+# Historia clínica
+
+**Dónde:** Archivo › Estudios › **Historia**.
+
+## Abrir la historia
+
+1. En **Pacientes por Atender** (a la izquierda) aparecen los pacientes con orden pendiente. Pulse **Actualizar Pacientes** para refrescar la lista.
+2. Seleccione el paciente y pulse **Nuevo**.
+3. En **Historias Anteriores** puede ver las atenciones previas del paciente; seleccione una y pulse **Vista Previa Historias Clínicas** para leerla.
+
+## Estado de la historia
+
+El encabezado azul muestra el estado:
+
+| Estado | Significado |
+|---|---|
+| ● **Borrador** | Aún no se ha firmado; se puede modificar |
+| ● **Firmada** | Firmada; ya no se puede modificar |
+| ✔ **Firmada y enviada a MinSalud** | MinSalud recibió el Resumen Digital de Atención (RDA) |
+| ✖ **Firmada · error al enviar a MinSalud** | La historia está firmada, pero el RDA fue rechazado: revise el [Historial RDA](cap:54-historial-rda) |
+
+Junto a la casilla **Firmar** aparece **"Falta: motivo, antecedentes, diagnóstico"** (lo que aplique) o **"✔ Lista para firmar"**. Las pestañas con datos pendientes se marcan en rojo.
+
+## Diligenciar
+
+Las pestañas siguen el orden de la consulta:
+
+| Pestaña | Contenido |
+|---|---|
+| **Motivo de Consulta** | Responsables o acompañantes y descripción del motivo (obligatorio) |
+| **Consulta de Control o Evolución** | Para consultas de control |
+| **Enfermedad Actual** | Descripción (obligatoria) |
+| **Revisión por Sistemas** | Seleccione el sistema, escriba la descripción y pulse **Agregar Revisión por Sistemas** |
+| **Antecedentes** | Familiares y personales (obligatorios). Se usan para el RDA del paciente |
+| **Examen Físico** | Descripción general, signos vitales (temperatura, F.R., F.C., T.A.), talla, peso e IMC; examen por regiones |
+| **Diagnóstico** | Diagnósticos CIE-10 y descripción (ver abajo) |
+| **Análisis y Plan a Seguir** | Obligatorio |
+| **Remisión** | Si remite al paciente |
+| **Órdenes Médicas** | Formulación de medicamentos, laboratorios, estudios diagnósticos y procedimientos, con su impresión |
+
+### Diagnósticos CIE-10
+
+1. Busque el diagnóstico por código o nombre.
+2. Agréguelo con el botón **Agregar Diagnósticos**: la **flecha roja hacia abajo** agrega el diagnóstico; la **flecha hacia arriba** lo quita de la lista.
+3. Debe haber **al menos un diagnóstico CIE-10** para poder firmar. La historia debe estar guardada antes de agregar diagnósticos, medicamentos o exámenes.
+
+## Guardar y firmar
+
+1. Pulse **Guardar** cuantas veces quiera mientras la historia esté en borrador.
+2. Cuando esté completa, marque la casilla **Firmar**, pulse **Guardar** y confirme el mensaje "¿Desea Firmar la Historia? Si continúa no se podrán hacer cambios".
+3. El SIM firma la historia, cierra la atención y envía el RDA a MinSalud **en segundo plano**: puede seguir trabajando. En la esquina de la pantalla aparece un aviso con el resultado del envío.
+4. El SIM pregunta si desea imprimir la historia.
+
+> **Importante:** una historia firmada **no se puede modificar** (Resolución 3100). Si intenta guardar cambios, el SIM lo impide y deja registro del intento. Para corregir una historia firmada comuníquese con el administrador del sistema (ver [Auditoría](cap:52-auditoria)).
+
+## Mensajes frecuentes
+
+| Mensaje | Qué hacer |
+|---|---|
+| "Campo … es Obligatorio" | Complete el campo indicado |
+| "Diagnóstico CIE10 es obligatorio" | Agregue al menos un diagnóstico |
+| "Debe Guardar la historia para agregar …" | Pulse Guardar y luego agregue el ítem |
+| "La historia clínica no se pudo firmar. Verifique si fue guardada." | Guarde de nuevo y vuelva a firmar; si persiste, avise a soporte |
