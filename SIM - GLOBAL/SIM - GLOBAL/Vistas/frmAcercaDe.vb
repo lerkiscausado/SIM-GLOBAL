@@ -19,6 +19,20 @@
         lcSerial.Text = _Licencia.Serial
         lcIDOrigen.Text = _Licencia.IdOrigen
 
+        ' Versión tomada del ejecutable (My Project/AssemblyInfo.vb): antes estaba escrita a mano en el Designer.
+        Dim ensamblado As System.Reflection.Assembly = If(System.Reflection.Assembly.GetEntryAssembly(), System.Reflection.Assembly.GetExecutingAssembly())
+        Dim ver As System.Version = ensamblado.GetName().Version
+        Dim archivo As String = ""
+        Try
+            archivo = System.Diagnostics.FileVersionInfo.GetVersionInfo(ensamblado.Location).FileVersion
+        Catch
+        End Try
+        LabelControl1.Text = "Versión " & ver.Major & "." & ver.Minor & "." & ver.Build &
+                             If(String.IsNullOrEmpty(archivo), "", "  ·  compilación " & archivo)
+        LabelControl2.Text = "Copyright © Todos los Derechos Reservados 2018 - " & Date.Today.Year
+        LabelControl1.Left = Math.Max(0, (Me.ClientSize.Width - LabelControl1.Width) \ 2)
+        LabelControl2.Left = Math.Max(0, (Me.ClientSize.Width - LabelControl2.Width) \ 2)
+
     End Sub
 
 
