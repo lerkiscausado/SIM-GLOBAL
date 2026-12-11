@@ -6,11 +6,17 @@ Namespace My.Controles
         Public Shared BdAdos As OdbcConnection
 
         Public Shared Function Open() As OdbcConnection
+            ' Se usa una variable LOCAL: con la variable compartida BdAdos, dos aperturas al mismo
+            ' tiempo (p. ej. los envíos RDA en segundo plano) podían abrir/devolver la conexión del
+            ' otro hilo. BdAdos se sigue asignando por compatibilidad con el código que la lee.
+            Dim conexion As OdbcConnection = Nothing
             Try
-                Dim nuevaConexion As New OdbcConnection(Cadena) ' Nueva instancia siempre
-                nuevaConexion.Open()
-                Return nuevaConexion
+                conexion = New OdbcConnection(Cadena)
+                conexion.Open()
+                BdAdos = conexion
+                Return conexion
             Catch ex As Exception
+                If conexion IsNot Nothing Then Close(conexion)
                 MessageBox.Show(ex.Message)
                 Return Nothing
             End Try

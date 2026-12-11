@@ -51,6 +51,7 @@ Public Class frmHistorialRDA
 
     Public Sub New()
         Me.Text = "Historial de envíos RDA - MinSalud"
+        Me.Name = "frmHistorialRDA"   ' para la ayuda con F1
         Me.Size = New Size(1150, 720)
         Me.MinimumSize = New Size(900, 560)
         Me.StartPosition = FormStartPosition.CenterScreen
