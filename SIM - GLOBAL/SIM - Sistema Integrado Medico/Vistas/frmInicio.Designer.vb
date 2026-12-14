@@ -1145,7 +1145,6 @@ Partial Class frmInicio
         Me.rpgImpresion.ItemLinks.Add(Me.bbiRelacionPatologias)
         Me.rpgImpresion.ItemLinks.Add(Me.bbiEntregaResultados)
         Me.rpgImpresion.ItemLinks.Add(Me.bbiInformes)
-        Me.rpgImpresion.ItemLinks.Add(Me.bbiHistorialRDA)
         Me.rpgImpresion.Name = "rpgImpresion"
         Me.rpgImpresion.Text = "Reportes"
         '
@@ -1278,6 +1277,7 @@ Partial Class frmInicio
         Me.rpgSistema.ItemLinks.Add(Me.bbiPrivilegios)
         Me.rpgSistema.ItemLinks.Add(Me.bbiAuditoria)
         Me.rpgSistema.ItemLinks.Add(Me.bbiRDA)
+        Me.rpgSistema.ItemLinks.Add(Me.bbiHistorialRDA)
         Me.rpgSistema.Name = "rpgSistema"
         Me.rpgSistema.Text = "Sistema"
         '
