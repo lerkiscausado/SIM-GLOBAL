@@ -118,6 +118,10 @@ CALL rda_add_col('usuarios', 'hora_nacimiento',         'TIME NULL COMMENT ''Ext
 CALL rda_add_col('usuarios', 'nombre_municipio',        'VARCHAR(120) NULL COMMENT ''Texto del municipio (opcional)''');
 
 -- 4) especialistas: nombre estructurado (RETHUS) ------------------------------
+-- Tipo y número de documento: el SIM los guarda desde Empleados (DEspecialista.Guardar2/Actualizar)
+-- y el RDA envía el número del especialista. La base de Gastrocaribe no los tenía.
+CALL rda_add_col('especialistas', 'ID_TIPO_IDENTIFICACION', 'VARCHAR(5) NOT NULL DEFAULT ''CC'' AFTER `ID_ESPECIALISTA`');
+CALL rda_add_col('especialistas', 'IDENTIFICACION', 'VARCHAR(20) NULL COMMENT ''Numero de documento del especialista (RETHUS)'' AFTER `ID_TIPO_IDENTIFICACION`');
 CALL rda_add_col('especialistas', 'primer_nombre',    'VARCHAR(60) NULL COMMENT ''Requerido por PractitionerRDA (RETHUS valida por separado)''');
 CALL rda_add_col('especialistas', 'segundo_nombre',   'VARCHAR(60) NULL');
 CALL rda_add_col('especialistas', 'primer_apellido',  'VARCHAR(60) NULL COMMENT ''Apellido paterno - ExtensionFathersFamilyName''');
@@ -394,7 +398,7 @@ COMMIT;
 -- Se ubican por cédula o por nombre porque el id puede variar entre bases.
 -- ============================================================================
 -- START TRANSACTION;
--- UPDATE especialistas SET identificacion='<CEDULA>',
+-- UPDATE especialistas SET id_tipo_identificacion='CC', identificacion='<CEDULA>',
 --        primer_nombre='<NOMBRE1>', segundo_nombre='<NOMBRE2>', primer_apellido='<APELLIDO1>', segundo_apellido='<APELLIDO2>',
 --        nombre='<NOMBRE1 NOMBRE2 APELLIDO1 APELLIDO2>'
 -- WHERE identificacion='<CEDULA>' OR nombre LIKE '<NOMBRE1>%<APELLIDO1>%';
@@ -452,6 +456,7 @@ SELECT u.codigo, d.nombre_diagnostico, u.usos
  ORDER BY u.usos DESC;
 
 -- 7.7 Especialistas (tras completar la PARTE 6: todos con CC, número y nombres separados)
-SELECT id_especialista, identificacion, nombre, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido
+SELECT id_especialista, id_tipo_identificacion, identificacion, nombre, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido
   FROM especialistas
- WHERE primer_nombre IS NULL OR primer_nombre = '' OR primer_apellido IS NULL OR primer_apellido = '';
+ WHERE identificacion IS NULL OR identificacion = ''
+    OR primer_nombre IS NULL OR primer_nombre = '' OR primer_apellido IS NULL OR primer_apellido = '';
