@@ -2,7 +2,7 @@
 -- GASTROCARIBE - INSTALACIÓN COMPLETA DE CAMBIOS EN BASE DE DATOS (RDA + Res. 3100)
 -- Rama gastrocaribe-rda-v6 de SIM-GLOBAL. Generado 2026-12-13 a partir del script de
 -- GASTROLAP (05b5b61) + rda_paso_produccion.sql, con los datos de Gastrocaribe.
--- Base de trabajo: simdb-gastrocaribe-rda (local). PENDIENTE de probar en esa base.
+-- Base de trabajo: simdb-gastrocaribe (local). Aplicado allí el 2026-12-14.
 --
 -- Ejecutar UNA vez sobre la base de datos de Gastrocaribe:
 --   SQLyog: seleccionar la base de datos -> pegar todo -> "Execute All Queries" (Ctrl+F9)
