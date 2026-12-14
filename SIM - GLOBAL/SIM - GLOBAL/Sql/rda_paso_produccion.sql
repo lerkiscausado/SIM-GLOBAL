@@ -1,6 +1,6 @@
 -- ============================================================================
 -- RDA · Preparación para PRODUCCIÓN (IDEMPOTENTE)
--- Requiere: rda_migracion_consolidada_idempotente.sql (o GASTROLAP_instalacion_completa_bd.sql)
+-- Requiere: rda_migracion_consolidada_idempotente.sql (o GASTROCARIBE_instalacion_completa_bd.sql, que ya lo incluye)
 -- Ejecutar ANTES de instalar el ejecutable que trae la selección de ambiente.
 -- Se puede correr varias veces sin error. NO borra datos.
 --

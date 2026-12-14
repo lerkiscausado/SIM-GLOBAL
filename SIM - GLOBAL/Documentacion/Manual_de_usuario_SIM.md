@@ -751,7 +751,7 @@ Las credenciales son válidas, pero MinSalud todavía no habilitó la producció
 
 Cada vez que se firma una historia o un estudio, el SIM envía a MinSalud el **Resumen Digital de Atención (RDA)**, según la Resolución 1888 de 2025. Esta pantalla muestra si cada envío llegó bien y qué hacer si no.
 
-**Dónde:** Configuración › Sistema › **Historial RDA**.
+**Dónde:** Archivo › Reportes › **Historial RDA**.
 
 ### Qué se ve
 

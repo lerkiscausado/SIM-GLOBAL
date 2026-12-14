@@ -1,8 +1,10 @@
 -- ============================================================================
--- GASTROLAP - INSTALACIÓN COMPLETA DE CAMBIOS EN BASE DE DATOS (RDA + Res. 3100)
--- Rama gastrolap de SIM-GLOBAL. Generado 2026-11-21. Probado en simdb-gastrolap-rda: 0 errores.
+-- GASTROCARIBE - INSTALACIÓN COMPLETA DE CAMBIOS EN BASE DE DATOS (RDA + Res. 3100)
+-- Rama gastrocaribe-rda-v6 de SIM-GLOBAL. Generado 2026-12-13 a partir del script de
+-- GASTROLAP (05b5b61) + rda_paso_produccion.sql, con los datos de Gastrocaribe.
+-- Base de trabajo: simdb-gastrocaribe-rda (local). PENDIENTE de probar en esa base.
 --
--- Ejecutar UNA vez sobre la base de datos del servidor de GASTROLAP:
+-- Ejecutar UNA vez sobre la base de datos de Gastrocaribe:
 --   SQLyog: seleccionar la base de datos -> pegar todo -> "Execute All Queries" (Ctrl+F9)
 --   HeidiSQL: F9
 -- ANTES: hacer un respaldo completo de la base de datos.
@@ -14,11 +16,12 @@
 --
 -- Contenido:
 --   PARTE 1. Estructura RDA + Res. 3100 (tablas y columnas nuevas)
---   PARTE 2. Código de habilitación REPS de GASTROLAP en la tabla empresa
---   PARTE 3. Configuración inicial de Interoperabilidad (sin credenciales)
---   PARTE 4. Descripciones oficiales CIE-10 de MinSalud (102 diagnósticos, con respaldo)
---   PARTE 5. Especialistas de GASTROLAP con nombres y documento (verificados en RETHUS)
---   PARTE 6. Verificación
+--   PARTE 2. Código de habilitación REPS de Gastrocaribe en la tabla empresa
+--   PARTE 3. Configuración inicial de Interoperabilidad (sandbox, sin credenciales)
+--   PARTE 4. Ambientes Sandbox / Producción (scope, ambiente y Bundle por envío)
+--   PARTE 5. Descripciones oficiales CIE-10 de MinSalud (102 códigos, con respaldo)
+--   PARTE 6. Especialistas de Gastrocaribe (PLANTILLA: falta la lista)
+--   PARTE 7. Verificación
 -- ============================================================================
 
 -- ============================================================================
@@ -162,30 +165,119 @@ COMMENT='Anotaciones posteriores a la firma';
 DROP PROCEDURE IF EXISTS rda_add_col;
 DROP PROCEDURE IF EXISTS rda_add_idx;
 
+
 -- ============================================================================
--- PARTE 2. Código de habilitación REPS (sin sufijo de sede) de GASTROLAP
+-- PARTE 2. Código de habilitación REPS (sin sufijo de sede) de Gastrocaribe
+-- 1300102098, validado en el sandbox de MinSalud. Una sola sede.
 -- ============================================================================
-UPDATE empresa SET codigo_prestador = '1300102449'
-WHERE nombre LIKE '%GASTROLAP%' AND (codigo_prestador IS NULL OR codigo_prestador = '');
+UPDATE empresa SET codigo_prestador = '1300102098'
+WHERE nombre LIKE '%GASTROCARIBE%' AND (codigo_prestador IS NULL OR codigo_prestador = '');
 
 -- ============================================================================
 -- PARTE 3. Configuración inicial de Interoperabilidad (solo si no existe ninguna).
 -- Ambiente SANDBOX hasta que MinSalud entregue las credenciales de producción.
 -- Tenant ID, Client ID, Client Secret y llave de suscripción se ingresan en el SIM.
+-- NIT 900270916 sin dígito de verificación (validado en el sandbox).
 -- ============================================================================
 INSERT INTO config_interop_api (ambiente, url_auth_server, url_base_api, codigo_prestador_reps, nit_prestador, estado, fecha_registro)
 SELECT 'SANDBOX',
        'https://login.microsoftonline.com/{{tenantid}}/oauth2/v2.0/token',
        'https://sandbox.ihcecol.gov.co/ihce',
-       '1300102449', '900329923', 1, NOW()
+       '1300102098', '900270916', 1, NOW()
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM config_interop_api);
 
+-- Si la base ya traía una configuración de las pruebas de septiembre sin REPS/NIT,
+-- se completan (no se tocan las credenciales).
+UPDATE config_interop_api SET codigo_prestador_reps = '1300102098'
+ WHERE codigo_prestador_reps IS NULL OR codigo_prestador_reps = '';
+UPDATE config_interop_api SET nit_prestador = '900270916'
+ WHERE nit_prestador IS NULL OR nit_prestador = '';
+
 -- ============================================================================
--- PARTE 4. Descripciones oficiales CIE-10 (servicio de terminología de MinSalud).
+-- PARTE 4. Ambientes Sandbox / Producción (igual a rda_paso_produccion.sql)
+-- NO crea la fila de PRODUCCIÓN ni escribe credenciales: eso se hace en el SIM,
+-- Configuración > Sistema > Interoperabilidad, eligiendo "Producción".
+-- ============================================================================
+DROP PROCEDURE IF EXISTS rda_add_col;
+DELIMITER $$
+CREATE PROCEDURE rda_add_col(IN p_tabla VARCHAR(64), IN p_col VARCHAR(64), IN p_def TEXT)
+BEGIN
+    IF (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = p_tabla AND COLUMN_NAME = p_col) = 0 THEN
+        SET @rda_sql = CONCAT('ALTER TABLE `', p_tabla, '` ADD COLUMN `', p_col, '` ', p_def);
+        PREPARE s FROM @rda_sql; EXECUTE s; DEALLOCATE PREPARE s;
+    END IF;
+END$$
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS rda_add_idx;
+DELIMITER $$
+CREATE PROCEDURE rda_add_idx(IN p_tabla VARCHAR(64), IN p_idx VARCHAR(64), IN p_cols VARCHAR(255))
+BEGIN
+    IF (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = p_tabla AND INDEX_NAME = p_idx) = 0 THEN
+        SET @rda_sql = CONCAT('ALTER TABLE `', p_tabla, '` ADD INDEX `', p_idx, '` (', p_cols, ')');
+        PREPARE s FROM @rda_sql; EXECUTE s; DEALLOCATE PREPARE s;
+    END IF;
+END$$
+DELIMITER ;
+
+-- 1) Scope por ambiente --------------------------------------------------------
+CALL rda_add_col('config_interop_api', 'scope',
+    'VARCHAR(255) NULL COMMENT ''Scope OAuth2 de la API de MinSalud (api://<id>/.default). Vacio = scope del sandbox'' AFTER nit_prestador');
+
+-- 2) y 3) Ambiente y Bundle de cada envío ---------------------------------------
+CALL rda_add_col('rda_envios', 'ambiente',
+    'VARCHAR(20) NULL COMMENT ''SANDBOX o PRODUCCION: ambiente activo al momento del envio''');
+CALL rda_add_col('rda_envios', 'bundle_enviado',
+    'MEDIUMTEXT NULL COMMENT ''Bundle FHIR enviado (para diagnostico de rechazos)''');
+CALL rda_add_idx('rda_envios', 'idx_rda_envios_ambiente', 'ambiente, fecha_envio');
+
+-- 4) Todo lo enviado hasta ahora fue al SANDBOX --------------------------------
+UPDATE rda_envios SET ambiente = 'SANDBOX' WHERE ambiente IS NULL;
+
+-- 5) Normalizar la(s) fila(s) de configuración existentes ----------------------
+UPDATE config_interop_api SET ambiente = 'SANDBOX'
+ WHERE ambiente IS NULL OR ambiente = '' OR UPPER(ambiente) NOT LIKE 'PROD%';
+UPDATE config_interop_api
+   SET scope = 'api://ca9a5155-3135-4e44-a644-b92175eb4d21/.default'
+ WHERE ambiente = 'SANDBOX' AND (scope IS NULL OR scope = '');
+
+-- Si quedó más de una fila activa, se deja activa solo la más reciente.
+UPDATE config_interop_api c
+  JOIN (SELECT MAX(id) AS id_activo FROM config_interop_api WHERE estado = 1) x
+   SET c.estado = CASE WHEN c.id = x.id_activo THEN 1 ELSE 0 END
+ WHERE x.id_activo IS NOT NULL;
+
+DROP PROCEDURE IF EXISTS rda_add_col;
+DROP PROCEDURE IF EXISTS rda_add_idx;
+
+-- 6) Disparador (va al final: si el usuario de la BD no tiene permiso TRIGGER, todo lo
+--    anterior ya quedó aplicado; en ese caso pedir el permiso y correr solo este bloque):
+--    todo envío nuevo queda marcado con el ambiente ACTIVO, aunque lo
+--     registre un equipo que todavía tenga el ejecutable anterior (que no envía ambiente).
+DROP TRIGGER IF EXISTS trg_rda_envios_ambiente;
+DELIMITER $$
+CREATE TRIGGER trg_rda_envios_ambiente BEFORE INSERT ON rda_envios
+FOR EACH ROW
+BEGIN
+    IF NEW.ambiente IS NULL OR NEW.ambiente = '' THEN
+        SET NEW.ambiente = IFNULL((SELECT c.ambiente FROM config_interop_api c
+                                   ORDER BY c.estado DESC, c.fecha_actualizacion DESC, c.id DESC LIMIT 1), 'SANDBOX');
+    END IF;
+END$$
+DELIMITER ;
+
+
+-- ============================================================================
+-- PARTE 5. Descripciones oficiales CIE-10 (servicio de terminología de MinSalud).
 -- MinSalud rechaza el RDA si la descripción del diagnóstico no es la oficial
--- (ej. K30X "DISPEPSIA" -> "DISPEPSIA FUNCIONAL"). Antes se guarda un respaldo de
--- las filas originales en diagnosticos_respaldo_rda (solo la primera vez).
+-- (ej. K30X "DISPEPSIA" -> "DISPEPSIA FUNCIONAL"). Las descripciones son las
+-- oficiales de MinSalud, así que valen para cualquier base; solo se actualizan
+-- los códigos que existan. OJO: la lista salió de los códigos que usa GASTROLAP.
+-- Los códigos de Gastrocaribe que no estén aquí se listan en la verificación 7.6
+-- para validarlos con CodeSystem/$lookup.
 -- Excluidos K580, K85X y M45X: el sandbox devuelve el título del capítulo.
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS diagnosticos_respaldo_rda AS SELECT * FROM diagnosticos WHERE codigo_diagnostico IN ('A000','A009','A010','A029','B201','B24X','B980','C787','C810','C820','C827','C829','C838','C839','D411','D571','D691','D729','E102','E103','E106','E109','E112','E114','E116','E119','E126','E142','E149','E46X','E807','F009','F023','F419','F840','G473','G479','H055','I694','I982','J985','K227','K250','K251','K252','K253','K254','K257','K259','K260','K261','K263','K264','K267','K269','K270','K273','K274','K277','K280','K282','K289','K293','K30X','K409','K439','K449','K510','K514','K515','K603','K712','K713','K716','K717','K718','K746','K768','K778','K838','K915','M068','M239','M350','M795','N189','N202','N432','O219','T150','T180','T182','T543','T789','T815','V429','W337','W442','Y229','Z001','Z121','Z763');
@@ -296,43 +388,28 @@ UPDATE diagnosticos SET nombre_diagnostico='PERSONA SANA QUE ACOMPANA AL ENFERMO
 COMMIT;
 
 -- ============================================================================
--- PARTE 5. Especialistas de GASTROLAP: tipo y número de documento, nombres y
--- apellidos separados (obligatorios para el RDA, verificados en RETHUS).
+-- PARTE 6. Especialistas de Gastrocaribe: tipo y número de documento, nombres y
+-- apellidos separados (obligatorios para el RDA, verificar en RETHUS).
+-- PLANTILLA: completar con la lista real, quitar los comentarios y ejecutar.
 -- Se ubican por cédula o por nombre porque el id puede variar entre bases.
--- Nota: RETHUS tiene invertidos nombres/apellidos del Dr. Rubén Carrasquilla;
--- aquí queda en el orden correcto.
 -- ============================================================================
-START TRANSACTION;
-UPDATE especialistas SET id_tipo_identificacion='CC', identificacion='73106055',
-       primer_nombre='JAIME', segundo_nombre='JOSE', primer_apellido='BONFANTE', segundo_apellido='MOLINARES',
-       nombre='JAIME JOSE BONFANTE MOLINARES'
-WHERE identificacion='73106055' OR nombre LIKE 'JAIME JOSE BONFANTE MOLINARES%';
-
-UPDATE especialistas SET id_tipo_identificacion='CC', identificacion='1128047125',
-       primer_nombre='LILIANA', segundo_nombre='ISABEL', primer_apellido='ARROYO', segundo_apellido='CASAS',
-       nombre='LILIANA ISABEL ARROYO CASAS'
-WHERE identificacion='1128047125' OR nombre LIKE 'LILIANA%ARROYO%';
-
-UPDATE especialistas SET id_tipo_identificacion='CC', identificacion='51974166',
-       primer_nombre='SANDRA', segundo_nombre='YADIRA', primer_apellido='MORENO', segundo_apellido='ALONSO',
-       nombre='SANDRA YADIRA MORENO ALONSO'
-WHERE identificacion='51974166' OR nombre LIKE 'SANDRA%MORENO%';
-
-UPDATE especialistas SET id_tipo_identificacion='CC', identificacion='78696551',
-       primer_nombre='RUBEN', segundo_nombre='DARIO', primer_apellido='CARRASQUILLA', segundo_apellido='MELENDEZ',
-       nombre='RUBEN DARIO CARRASQUILLA MELENDEZ'
-WHERE identificacion='78696551' OR nombre LIKE 'RUBEN%CARRASQUILLA%';
-COMMIT;
+-- START TRANSACTION;
+-- UPDATE especialistas SET id_tipo_identificacion='CC', identificacion='<CEDULA>',
+--        primer_nombre='<NOMBRE1>', segundo_nombre='<NOMBRE2>', primer_apellido='<APELLIDO1>', segundo_apellido='<APELLIDO2>',
+--        nombre='<NOMBRE1 NOMBRE2 APELLIDO1 APELLIDO2>'
+-- WHERE identificacion='<CEDULA>' OR nombre LIKE '<NOMBRE1>%<APELLIDO1>%';
+-- (repetir el UPDATE por cada especialista que firma)
+-- COMMIT;
 
 -- ============================================================================
--- PARTE 6. Verificación (revisar los resultados de estas consultas)
+-- PARTE 7. Verificación (revisar los resultados de estas consultas)
 -- ============================================================================
--- 6.1 Tablas nuevas (deben salir las 5)
+-- 7.1 Tablas nuevas (deben salir las 5)
 SELECT TABLE_NAME AS tabla_nueva FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = DATABASE()
   AND TABLE_NAME IN ('config_interop_api','interop_token_cache','rda_envios','historia_clinica_trazabilidad','historia_clinica_adendas');
 
--- 6.2 Columnas nuevas (debe dar 20: 17 columnas en tablas existentes + id de 3 tablas nuevas)
+-- 7.2 Columnas nuevas (debe dar 20: 17 columnas en tablas existentes + id de 3 tablas nuevas)
 SELECT COUNT(*) AS columnas_nuevas_deben_ser_20 FROM INFORMATION_SCHEMA.COLUMNS
 WHERE TABLE_SCHEMA = DATABASE() AND (
    (TABLE_NAME='config_interop_api' AND COLUMN_NAME IN ('codigo_prestador_reps','nit_prestador'))
@@ -343,21 +420,38 @@ OR (TABLE_NAME='rda_envios' AND COLUMN_NAME='composition_id')
 OR (TABLE_NAME='historia_clinica' AND COLUMN_NAME IN ('firmada','fecha_firma','usuario_firma'))
 OR (TABLE_NAME IN ('interop_token_cache','historia_clinica_trazabilidad','historia_clinica_adendas') AND COLUMN_NAME='id'));
 
--- 6.3 IMPORTANTE: el SIM lee historia_clinica por posición. Debe dar 35 columnas y
---     'firmada' en la posición 33 (igual que la base de prueba). Si no coincide, avisar
+-- 7.3 IMPORTANTE: el SIM lee historia_clinica por posición. Debe dar 35 columnas y
+--     'firmada' en la posición 33 (igual que GASTROLAP). Si no coincide, avisar
 --     antes de usar el SIM.
 SELECT (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME='historia_clinica') AS columnas_historia_deben_ser_35,
        (SELECT ORDINAL_POSITION FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME='historia_clinica' AND COLUMN_NAME='firmada') AS posicion_firmada_debe_ser_33;
 
--- 6.4 Prestador y configuración
+-- 7.4 Prestador y configuración (una sola fila activa, REPS 1300102098, NIT 900270916)
 SELECT id, nombre, codigo_prestador FROM empresa;
-SELECT id, ambiente, url_base_api, codigo_prestador_reps, nit_prestador,
-       (tenant_id IS NOT NULL AND tenant_id <> '') AS tiene_credenciales FROM config_interop_api;
+SELECT id, ambiente, estado, url_base_api, codigo_prestador_reps, nit_prestador,
+       IF(scope IS NULL OR scope = '', '(vacío)', 'configurado') AS scope,
+       (tenant_id IS NOT NULL AND tenant_id <> '') AS tiene_credenciales
+  FROM config_interop_api;
 
--- 6.5 Diagnósticos (K30X debe decir DISPEPSIA FUNCIONAL; respaldo con 102 filas)
+-- 7.5 Disparador de ambiente (debe salir 1 fila) y envíos por ambiente
+SELECT TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS
+ WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = 'trg_rda_envios_ambiente';
+SELECT ambiente, COUNT(*) AS envios, SUM(exitoso) AS aceptados FROM rda_envios GROUP BY ambiente;
+
+-- 7.6 Diagnósticos (K30X debe decir DISPEPSIA FUNCIONAL) y códigos de Gastrocaribe
+--     que NO están en la PARTE 5: validarlos con CodeSystem/$lookup antes de producción.
 SELECT codigo_diagnostico, nombre_diagnostico FROM diagnosticos WHERE codigo_diagnostico IN ('K30X','K227','K293');
-SELECT COUNT(*) AS respaldo_diagnosticos_102 FROM diagnosticos_respaldo_rda;
+SELECT COUNT(*) AS filas_respaldo_diagnosticos FROM diagnosticos_respaldo_rda;
+SELECT u.codigo, d.nombre_diagnostico, u.usos
+  FROM (SELECT codigo, COUNT(*) AS usos FROM (
+            SELECT TRIM(id_diagnostico) AS codigo FROM historia_diagnosticos
+            UNION ALL SELECT TRIM(diagnostico1) FROM detalle_orden
+        ) t WHERE codigo IS NOT NULL AND codigo <> '' GROUP BY codigo) u
+  LEFT JOIN diagnosticos d ON d.codigo_diagnostico = u.codigo
+ WHERE u.codigo NOT IN ('A000','A009','A010','A029','B201','B24X','B980','C787','C810','C820','C827','C829','C838','C839','D411','D571','D691','D729','E102','E103','E106','E109','E112','E114','E116','E119','E126','E142','E149','E46X','E807','F009','F023','F419','F840','G473','G479','H055','I694','I982','J985','K227','K250','K251','K252','K253','K254','K257','K259','K260','K261','K263','K264','K267','K269','K270','K273','K274','K277','K280','K282','K289','K293','K30X','K409','K439','K449','K510','K514','K515','K603','K712','K713','K716','K717','K718','K746','K768','K778','K838','K915','M068','M239','M350','M795','N189','N202','N432','O219','T150','T180','T182','T543','T789','T815','V429','W337','W442','Y229','Z001','Z121','Z763')
+ ORDER BY u.usos DESC;
 
--- 6.6 Especialistas (deben salir los 4 con CC, número y nombres completos, una vez cada uno)
+-- 7.7 Especialistas (tras completar la PARTE 6: todos con CC, número y nombres separados)
 SELECT id_especialista, id_tipo_identificacion, identificacion, nombre, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido
-FROM especialistas WHERE identificacion IN ('73106055','1128047125','51974166','78696551');
+  FROM especialistas
+ WHERE primer_nombre IS NULL OR primer_nombre = '' OR primer_apellido IS NULL OR primer_apellido = '';

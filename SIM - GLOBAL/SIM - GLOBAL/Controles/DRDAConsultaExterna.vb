@@ -13,9 +13,9 @@ Namespace Controles
     ''' </summary>
     Public Class DRDAConsultaExterna
 
-        ' ── Valores del prestador GASTROLAP (validados en el sandbox de MinSalud el 2026-11-08) ──
-        ' Servicio habilitado REPS de la sede 1300102449-01 (CodeSystem REPShealthcareServices).
-        ' Pendiente confirmar con el prestador que 316 es el servicio habilitado real.
+        ' ── Valores del prestador (Gastrocaribe, REPS 1300102098, una sola sede) ──
+        ' Servicio habilitado REPS de la sede 1300102098-01 (CodeSystem REPShealthcareServices).
+        ' Servicio 316 confirmado para Gastrocaribe (2026-12-13).
         Private Const REPS_SERVICIO_CODIGO As String = "316"
         Private Const REPS_SERVICIO_TEXTO As String = "GASTROENTEROLOGIA"
         ' CUPS de consulta del especialista que se reporta en Encounter.serviceType cuando el
@@ -263,7 +263,7 @@ Namespace Controles
 
         ''' <summary>
         ''' Envía un RDA-Consulta Externa de prueba: paciente Fabián Suárez, especialista Dra.
-        ''' Dr. Jaime Bonfante, IPS GASTROLAP, diagnóstico K21.9, consulta CUPS 890246.
+        ''' Dr. Jaime Bonfante, IPS Gastrocaribe (REPS 1300102098), diagnóstico K21.9, consulta CUPS 890246.
         ''' NOTA: el código CUPS del PROCEDIMIENTO (endoscopia) no se incluye por ahora porque el
         ''' catálogo CUPS del sandbox de MinSalud es un subconjunto reducido que no reconoce los
         ''' códigos reales de endoscopia (451301/483600/451600) - pendiente de escalar a soporte.
@@ -280,8 +280,8 @@ Namespace Controles
                 End If
                 Dim configId As Integer = If(config.Id > 0, config.Id, 1)
 
-                Const CODIGO_REPS_PRUEBA As String = "1300102449" ' GASTROLAP S.A.S. (REPS verificado en sandbox 2026-11-08)
-                Const NIT_PRUEBA As String = "900329923"
+                Const CODIGO_REPS_PRUEBA As String = "1300102098" ' GASTROCARIBE S.A.S. (REPS validado en sandbox)
+                Const NIT_PRUEBA As String = "900270916"
                 Dim configPrueba As New ConfigInteropApi With {
                     .Id = config.Id,
                     .Ambiente = config.Ambiente,
