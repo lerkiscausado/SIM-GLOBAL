@@ -1587,6 +1587,7 @@ Public Class frmInicio
 
     Private Sub frmInicio_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         AgregarBotonHistorialRDA()
+        AgregarBotonNotasAclaratorias()
         SIM___GLOBAL.Utilidades.EstiloSIM.Activar() ' Estilo visual común en todos los formularios
         'Selecciona el SKIN predeterminado
         DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle("Office 2013")
@@ -2603,5 +2604,38 @@ Public Class frmInicio
     Private Sub bbiHistorialRDA_ItemClick(sender As Object, e As DevExpress.XtraBars.ItemClickEventArgs) Handles bbiHistorialRDA.ItemClick
         Dim _frmOpen As New SIM___GLOBAL.frmHistorialRDA()
         _frmOpen.ShowDialog()
+    End Sub
+
+    ' Botón "Notas aclaratorias" junto a "Historia" (grupo rpgEstudios), agregado por código.
+    ' Abre las historias firmadas por el especialista en sesión (solo él puede aclararlas).
+    Private WithEvents bbiNotasAclaratorias As DevExpress.XtraBars.BarButtonItem
+
+    Private Sub AgregarBotonNotasAclaratorias()
+        If bbiNotasAclaratorias IsNot Nothing Then Exit Sub
+        bbiNotasAclaratorias = New DevExpress.XtraBars.BarButtonItem()
+        bbiNotasAclaratorias.Caption = "Notas aclaratorias"
+        bbiNotasAclaratorias.Name = "bbiNotasAclaratorias"
+        bbiNotasAclaratorias.RibbonStyle = CType(((DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large Or DevExpress.XtraBars.Ribbon.RibbonItemStyles.SmallWithText) Or DevExpress.XtraBars.Ribbon.RibbonItemStyles.SmallWithoutText), DevExpress.XtraBars.Ribbon.RibbonItemStyles)
+        Try
+            bbiNotasAclaratorias.ImageOptions.Image = bbiHistoria.ImageOptions.Image
+            bbiNotasAclaratorias.ImageOptions.LargeImage = bbiHistoria.ImageOptions.LargeImage
+        Catch
+        End Try
+        RibbonControl.Items.Add(bbiNotasAclaratorias)
+        Dim posicion As Integer = -1
+        For i As Integer = 0 To rpgEstudios.ItemLinks.Count - 1
+            If rpgEstudios.ItemLinks(i).Item Is bbiHistoria Then posicion = i + 1
+        Next
+        If posicion >= 0 Then
+            rpgEstudios.ItemLinks.Insert(posicion, bbiNotasAclaratorias)
+        Else
+            rpgEstudios.ItemLinks.Add(bbiNotasAclaratorias)
+        End If
+    End Sub
+
+    Private Sub bbiNotasAclaratorias_ItemClick(sender As Object, e As DevExpress.XtraBars.ItemClickEventArgs) Handles bbiNotasAclaratorias.ItemClick
+        Using _frmOpen As New SIM___GLOBAL.frmNotaAclaratoria(IdEmpleadoG)
+            _frmOpen.ShowDialog(Me)
+        End Using
     End Sub
 End Class

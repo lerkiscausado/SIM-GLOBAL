@@ -13,6 +13,10 @@
 | **403** · "No tienes acceso a esta operación…" | MinSalud no ha habilitado la producción para la institución | Avise al administrador (ver [Interoperabilidad](cap:53-interoperabilidad)) |
 | "No fue posible obtener un token…" | Credenciales vencidas o incorrectas | Avise al administrador |
 | "Sin configuración de interoperabilidad RDA" | No se pudo leer la configuración (problema pasajero de conexión) | Pulse **Reenviar**. Si se repite, avise a soporte |
+| **MPI-005** · "…el servicio EVOL está indisponible…" | Un servicio de MinSalud que valida pacientes nuevos estaba caído | Es pasajero: pulse **Reenviar** más tarde |
+| "Excepción consultando el MPI: Se canceló una tarea" | MinSalud tardó demasiado en responder | Es pasajero: revise el resultado del envío y, si falló, pulse **Reenviar** más tarde |
+| Nota aclaratoria **Pendiente** | El RDA de esa atención aún no ha sido aceptado por MinSalud | Resuelva primero el error del RDA de la atención; al aceptarse, la nota se envía sola |
+| Nota aclaratoria con error al consultar el RDA ($document) | MinSalud no devolvió el RDA de la atención | Pulse **Reenviar** más tarde. Si se repite, avise a soporte con la respuesta técnica |
 
 ## Generales
 

@@ -169,6 +169,13 @@ Namespace Controles
 
                         DRDAPaciente.RegistrarIntento(idOrden, response.IsSuccessStatusCode, cuerpo, CInt(response.StatusCode), "RDA-CONSULTA-EXTERNA", bundleJson)
                         onProgreso?.Invoke(If(response.IsSuccessStatusCode, "✅ Envío exitoso", $"❌ MinSalud rechazó el RDA (HTTP {CInt(response.StatusCode)})"))
+                        If response.IsSuccessStatusCode Then
+                            ' Notas aclaratorias que quedaron PENDIENTES esperando este RDA.
+                            Try
+                                Await DRDANotaAclaratoria.EnviarPendientesAsync(idOrden)
+                            Catch
+                            End Try
+                        End If
                         Return response.IsSuccessStatusCode
                     End Using
                 Next

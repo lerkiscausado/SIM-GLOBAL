@@ -37,6 +37,7 @@ Partial Class frmHistoria
     Private lblTituloHistoria As Label
     Private lblSubtituloHistoria As Label
     Private lblEstadoEncabezado As Label
+    Private WithEvents btnNotasAclaratorias As Button
     Private estiloAplicado As Boolean
 
     ' Estado de firma / RDA de la orden abierta: se consulta una sola vez al abrir la historia
@@ -102,9 +103,21 @@ Partial Class frmHistoria
         lblEstadoEncabezado = New Label With {
             .AutoSize = True, .BackColor = Color.White, .Padding = New Padding(10, 5, 10, 5),
             .Font = New Font("Segoe UI", 9.5!, FontStyle.Bold), .Anchor = AnchorStyles.Top Or AnchorStyles.Right, .Visible = False}
-        pnlEncabezadoHistoria.Controls.AddRange(New Control() {lblTituloHistoria, lblSubtituloHistoria, lblEstadoEncabezado})
+        ' Notas aclaratorias: solo para historias firmadas (la historia ya no se puede editar).
+        btnNotasAclaratorias = New Button With {
+            .Text = "Nota aclaratoria", .AutoSize = True, .FlatStyle = FlatStyle.Flat, .ForeColor = Color.White,
+            .BackColor = estiloAzul, .Font = New Font("Segoe UI", 9.0!, FontStyle.Bold), .Cursor = Cursors.Hand,
+            .Padding = New Padding(6, 1, 6, 1), .Anchor = AnchorStyles.Top Or AnchorStyles.Right, .Visible = False}
+        btnNotasAclaratorias.FlatAppearance.BorderColor = Color.White
+        pnlEncabezadoHistoria.Controls.AddRange(New Control() {lblTituloHistoria, lblSubtituloHistoria, lblEstadoEncabezado, btnNotasAclaratorias})
         AddHandler pnlEncabezadoHistoria.Resize, Sub() UbicarEstadoEncabezado()
         AddHandler lblEstadoEncabezado.SizeChanged, Sub() UbicarEstadoEncabezado()
+        AddHandler btnNotasAclaratorias.SizeChanged, Sub() UbicarEstadoEncabezado()
+
+        ' Historias anteriores: clic derecho → nota aclaratoria de la historia seleccionada.
+        Dim menuAnteriores As New ContextMenuStrip()
+        menuAnteriores.Items.Add("Nota aclaratoria de esta historia…", Nothing, Sub() AbrirNotaAclaratoria(OrdenHistoriaAnteriorSeleccionada()))
+        GCHistoriasAnteriores.ContextMenuStrip = menuAnteriores
         panel.Controls.Add(pnlEncabezadoHistoria)
         pnlEncabezadoHistoria.BringToFront()
 
@@ -170,6 +183,10 @@ Partial Class frmHistoria
         If pnlEncabezadoHistoria Is Nothing Then Return
         lblEstadoEncabezado.Location = New Point(pnlEncabezadoHistoria.ClientSize.Width - lblEstadoEncabezado.Width - 16,
                                                  (ALTO_ENCABEZADO - lblEstadoEncabezado.Height) \ 2)
+        If btnNotasAclaratorias IsNot Nothing Then
+            btnNotasAclaratorias.Location = New Point(lblEstadoEncabezado.Left - btnNotasAclaratorias.Width - 10,
+                                                      (ALTO_ENCABEZADO - btnNotasAclaratorias.Height) \ 2)
+        End If
     End Sub
 
     ''' <summary>Título, subtítulo y etiqueta de estado del encabezado azul.</summary>
@@ -180,6 +197,7 @@ Partial Class frmHistoria
             lblTituloHistoria.Text = "Historia clínica"
             lblSubtituloHistoria.Text = "Seleccione un paciente de la lista de la izquierda y pulse Nuevo para abrir su historia."
             lblEstadoEncabezado.Visible = False
+            If btnNotasAclaratorias IsNot Nothing Then btnNotasAclaratorias.Visible = False
             Return
         End If
 
@@ -200,7 +218,52 @@ Partial Class frmHistoria
         Else
             PintarEstado("●  Borrador", estiloNaranja)
         End If
+        If btnNotasAclaratorias IsNot Nothing Then
+            btnNotasAclaratorias.Visible = estado IsNot Nothing AndAlso estado.Firmada
+            UbicarEstadoEncabezado()
+        End If
     End Sub
+
+#Region "Notas aclaratorias"
+    Private Sub btnNotasAclaratorias_Click(sender As Object, e As EventArgs) Handles btnNotasAclaratorias.Click
+        AbrirNotaAclaratoria(CInt(Val(lblConsecutivoOrden.Text)))
+    End Sub
+
+    ''' <summary>Orden (columna ORDEN) de la fila seleccionada en Historias anteriores; 0 si no hay.</summary>
+    Private Function OrdenHistoriaAnteriorSeleccionada() As Integer
+        Try
+            If gvHistoriasAnteriores.FocusedRowHandle < 0 Then Return 0
+            Return CInt(Val(Convert.ToString(gvHistoriasAnteriores.GetFocusedRowCellValue("ORDEN"))))
+        Catch
+            Return 0
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' Abre las notas aclaratorias de la orden. La historia debe estar firmada y solo el médico
+    ''' que la firmó puede agregar notas (Res. 3100: la historia firmada no se modifica).
+    ''' </summary>
+    Private Sub AbrirNotaAclaratoria(idOrden As Integer)
+        If idOrden <= 0 Then
+            MessageBox.Show("Seleccione una historia.", "Notas aclaratorias", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
+        End If
+        Dim firmante As String = SIM___GLOBAL.Controles.DHistoriaClinica.UsuarioFirma(idOrden)
+        If firmante = "" Then
+            MessageBox.Show("Esta historia no está firmada (o es un informe de procedimiento). Las notas aclaratorias se agregan a historias clínicas firmadas.",
+                            "Notas aclaratorias", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
+        End If
+        If firmante <> Convert.ToString(IdEmpleado).Trim() Then
+            MessageBox.Show("Solo el médico que firmó la historia puede registrar notas aclaratorias.",
+                            "Notas aclaratorias", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        End If
+        Using ventana As New SIM___GLOBAL.frmNotaAclaratoria(Convert.ToString(IdEmpleado).Trim(), idOrden)
+            ventana.ShowDialog(Me)
+        End Using
+    End Sub
+#End Region
 
     Private Sub PintarEstado(texto As String, colorTexto As Color)
         lblEstadoEncabezado.Text = texto

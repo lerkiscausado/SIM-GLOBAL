@@ -1,4 +1,4 @@
-<!-- seccion: ARCHIVO | orden: 20 | pantallas: frmHistoria, frmHistoriaGL -->
+<!-- seccion: ARCHIVO | orden: 20 | pantallas: frmHistoria, frmHistoriaGL, frmNotaAclaratoria -->
 # Historia clínica
 
 **Dónde:** Archivo › Estudios › **Historia**.
@@ -52,7 +52,36 @@ Las pestañas siguen el orden de la consulta:
 3. El SIM firma la historia, cierra la atención y envía el RDA a MinSalud **en segundo plano**: puede seguir trabajando. En la esquina de la pantalla aparece un aviso con el resultado del envío.
 4. El SIM pregunta si desea imprimir la historia.
 
-> **Importante:** una historia firmada **no se puede modificar** (Resolución 3100). Si intenta guardar cambios, el SIM lo impide y deja registro del intento. Para corregir una historia firmada comuníquese con el administrador del sistema (ver [Auditoría](cap:52-auditoria)).
+> **Importante:** una historia firmada **no se puede modificar** (Resolución 3100). Si intenta guardar cambios, el SIM lo impide y deja registro del intento. Para corregir o completar una historia firmada, el médico que la firmó registra una **nota aclaratoria** (ver abajo).
+
+## Notas aclaratorias
+
+Una nota aclaratoria corrige o completa una historia **ya firmada** sin modificarla: la historia original queda igual y la nota se guarda aparte, con la fecha, la hora y el nombre de quien la escribe (Resolución 3100 de 2019).
+
+**Quién puede hacerla:** solo el **médico que firmó la historia**. Si otro usuario lo intenta, el SIM muestra "Solo el médico que firmó la historia puede registrar notas aclaratorias".
+
+**Dónde:**
+
+- En la historia abierta y firmada, botón **Nota aclaratoria** del encabezado azul.
+- En **Historias Anteriores**, clic derecho sobre la historia › **Nota aclaratoria de esta historia…**
+- En el menú principal, Archivo › Estudios › **Notas aclaratorias**: muestra todas las historias que usted ha firmado.
+
+**Pasos:**
+
+1. Seleccione la historia en la lista de la izquierda (puede buscar por orden, documento o nombre del paciente).
+2. Revise las notas que ya tiene, si las hay.
+3. Escriba el **Motivo** (puede elegir uno de la lista o escribir otro) y la **Aclaración**.
+4. Pulse **Firmar y guardar nota** y confirme. La nota queda firmada a su nombre y **no se puede modificar ni borrar**; si necesita corregirla, registre otra nota.
+
+**Envío a MinSalud:** la nota se envía sola a MinSalud asociada al RDA de esa atención. La columna **MinSalud** de la lista de notas muestra el estado:
+
+| Estado | Qué significa |
+|---|---|
+| **Enviada** | MinSalud recibió la nota |
+| **Pendiente** | El RDA de la atención todavía no ha sido aceptado por MinSalud. La nota se envía sola cuando se acepte |
+| **Con error** | MinSalud no la recibió. Seleccione la nota y pulse **Reenviar a MinSalud**, o revise el motivo en [Historial RDA](cap:54-historial-rda) |
+
+> Las notas aclaratorias se aplican a historias clínicas. Los informes de procedimiento (endoscopias) aún no tienen esta opción.
 
 ## Mensajes frecuentes
 

@@ -293,6 +293,7 @@
     <Compile Include="Controles\DProveedores.vb" />
     <Compile Include="Controles\DRDA.vb" />
     <Compile Include="Controles\DRDAConsultaExterna.vb" />
+    <Compile Include="Controles\DRDANotaAclaratoria.vb" />
     <Compile Include="Controles\DRDAPaciente.vb" />
     <Compile Include="Controles\DRegistroAnestesia.vb" />
     <Compile Include="Controles\DRegistroAnestesiaMedicamentos.vb" />
@@ -1376,6 +1377,9 @@
     <Compile Include="Vistas\frmSoporte.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Vistas\frmNotaAclaratoria.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Vistas\frmToastRDA.vb">
       <SubType>Form</SubType>
     </Compile>
@@ -2428,6 +2432,7 @@
     <None Include="Sql\resolucion3100_inalterabilidad_historia.sql" />
     <None Include="Sql\rda_migracion_consolidada_idempotente.sql" />
     <None Include="Sql\rda_paso_produccion.sql" />
+    <None Include="Sql\rda_notas_aclaratorias.sql" />
   </ItemGroup>
   <Import Project="..\packages\Accord.Video.FFMPEG.3.8.0\build\Accord.Video.FFMPEG.targets" Condition="Exists('..\packages\Accord.Video.FFMPEG.3.8.0\build\Accord.Video.FFMPEG.targets')" />
 </Project>

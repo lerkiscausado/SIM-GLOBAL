@@ -366,6 +366,7 @@ Public Class frmHistorialRDA
         Select Case tipo.Trim().ToUpperInvariant()
             Case "RDA-PACIENTE" : Return "Antecedentes del paciente"
             Case "RDA-CONSULTA-EXTERNA" : Return "Resumen de la atención"
+            Case DRDANotaAclaratoria.TIPO_DOCUMENTO : Return "Nota aclaratoria"
             Case Else : Return tipo
         End Select
     End Function
@@ -644,6 +645,11 @@ Public Class frmHistorialRDA
         Dim idOrden As Integer = Convert.ToInt32(fila("orden"))
         Dim tipo As String = fila("tipoTecnico").ToString().Trim().ToUpperInvariant()
 
+        If tipo = DRDANotaAclaratoria.TIPO_DOCUMENTO Then
+            Await ReenviarNotaAclaratoria(fila, idOrden)
+            Return
+        End If
+
         Dim datosOrden = DRDAPaciente.DatosParaReenvio(idOrden)
         If datosOrden Is Nothing Then
             MessageBox.Show($"No se encontraron el paciente o el médico de la orden {idOrden}.", "Reenviar a MinSalud",
@@ -673,6 +679,37 @@ Public Class frmHistorialRDA
             HabilitarAcciones(FilaActual())
         End Try
     End Sub
+
+    ''' <summary>
+    ''' Reenvía una nota aclaratoria. Va asociada al RDA ya aceptado de la atención, así que
+    ''' no se rearma la historia: se vuelve a enviar la misma nota (o, en registros sin enlace,
+    ''' las notas de la orden que aún no han llegado a MinSalud).
+    ''' </summary>
+    Private Async Function ReenviarNotaAclaratoria(fila As DataRowView, idOrden As Integer) As Task
+        If MessageBox.Show($"¿Reenviar a MinSalud la nota aclaratoria de {fila("paciente")} (orden {idOrden})?",
+                           "Reenviar a MinSalud", MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
+        btnReenviar.Enabled = False
+        btnReenviar.Text = "Enviando..."
+        Cursor = Cursors.WaitCursor
+        Try
+            Dim idNota As Integer = DRDANotaAclaratoria.NotaDeEnvio(Convert.ToInt32(fila("id")))
+            Dim ok As Boolean
+            If idNota > 0 Then
+                ok = Await DRDANotaAclaratoria.EnviarAsync(idNota)
+            Else
+                Await DRDANotaAclaratoria.EnviarPendientesAsync(idOrden)
+                ok = DHistoriaClinica.NotasPorEnviar(idOrden).Count = 0
+            End If
+            CargarDatos()
+            MessageBox.Show(If(ok, "✅ MinSalud recibió la nota aclaratoria.",
+                               "❌ La nota no llegó a MinSalud. Revise el motivo en la parte inferior o en Notas aclaratorias."),
+                            "Reenviar a MinSalud", MessageBoxButtons.OK, If(ok, MessageBoxIcon.Information, MessageBoxIcon.Warning))
+        Finally
+            Cursor = Cursors.Default
+            btnReenviar.Text = "↻  Reenviar a MinSalud"
+            HabilitarAcciones(FilaActual())
+        End Try
+    End Function
 
 #End Region
 End Class

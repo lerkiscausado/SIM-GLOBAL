@@ -352,6 +352,180 @@ Namespace Controles
             End Try
 
         End Function
+#Region "Notas aclaratorias (Res. 3100 + envío a MinSalud)"
+        ' Las notas aclaratorias se guardan en historia_clinica_adendas (nunca se modifica la
+        ' historia original). Solo las puede registrar el médico que firmó la historia
+        ' (historia_clinica.usuario_firma). Conexiones LOCALES: se usan también desde los envíos
+        ' RDA en segundo plano. Columnas motivo / rda_estado / rda_fecha: Sql/rda_notas_aclaratorias.sql.
+
+        ''' <summary>Id del empleado que firmó la historia de la orden, o "" si no está firmada.</summary>
+        Public Shared Function UsuarioFirma(ByVal idOrden As Object) As String
+            Try
+                Using conn As OdbcConnection = ConexionODBC.Open()
+                    Using cmd As New OdbcCommand("SELECT usuario_firma FROM historia_clinica WHERE id_orden = ? AND firmada = 1 LIMIT 1", conn)
+                        cmd.Parameters.AddWithValue("?", idOrden.ToString())
+                        Dim valor As Object = cmd.ExecuteScalar()
+                        Return If(valor Is Nothing OrElse IsDBNull(valor), "", valor.ToString())
+                    End Using
+                End Using
+            Catch
+                Return ""
+            End Try
+        End Function
+
+        ''' <summary>
+        ''' Historias firmadas por el empleado indicado (las únicas a las que puede agregar notas),
+        ''' las más recientes primero. "busqueda" filtra por orden, documento o nombre del paciente.
+        ''' </summary>
+        Public Shared Function ListarHistoriasFirmadas(ByVal idEmpleado As String, ByVal busqueda As String) As DataTable
+            Dim tabla As New DataTable()
+            Try
+                Dim sql As String =
+                    "SELECT hc.id_orden AS orden, hc.id AS id_historia, hc.fecha_firma, " &
+                    "TRIM(CONCAT_WS(' ', u.primer_nombre, u.segundo_nombre, u.primer_apellido, u.segundo_apellido)) AS paciente, " &
+                    "CONCAT_WS(' ', u.id_tipo_identificacion, u.identificacion) AS documento, " &
+                    "(SELECT COUNT(*) FROM historia_clinica_adendas a WHERE a.id_orden = hc.id_orden) AS notas " &
+                    "FROM historia_clinica hc " &
+                    "INNER JOIN ordenes o ON o.id = hc.id_orden " &
+                    "LEFT JOIN usuarios u ON u.id = o.id_usuario " &
+                    "WHERE hc.firmada = 1 AND hc.usuario_firma = ? "
+                Dim texto As String = If(busqueda, "").Trim()
+                If texto <> "" Then
+                    sql &= "AND (CAST(hc.id_orden AS CHAR) = ? OR u.identificacion LIKE ? " &
+                           "OR CONCAT_WS(' ', u.primer_nombre, u.segundo_nombre, u.primer_apellido, u.segundo_apellido) LIKE ?) "
+                End If
+                sql &= "ORDER BY hc.fecha_firma DESC LIMIT 300"
+                Using conn As OdbcConnection = ConexionODBC.Open()
+                    Using cmd As New OdbcCommand(sql, conn)
+                        cmd.Parameters.AddWithValue("?", idEmpleado)
+                        If texto <> "" Then
+                            cmd.Parameters.AddWithValue("?", texto)
+                            cmd.Parameters.AddWithValue("?", "%" & texto & "%")
+                            cmd.Parameters.AddWithValue("?", "%" & texto & "%")
+                        End If
+                        Using adaptador As New OdbcDataAdapter(cmd)
+                            adaptador.Fill(tabla)
+                        End Using
+                    End Using
+                End Using
+            Catch ex As Exception
+                MessageBox.Show("No se pudieron cargar las historias firmadas: " & ex.Message, "Notas aclaratorias", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            End Try
+            Return tabla
+        End Function
+
+        ''' <summary>Notas aclaratorias de una orden con su estado de envío a MinSalud (las más antiguas primero).</summary>
+        Public Shared Function ListarNotas(ByVal idOrden As Object) As DataTable
+            Dim tabla As New DataTable()
+            For Each sql As String In {
+                "SELECT id, fecha_hora, motivo, texto, rda_estado FROM historia_clinica_adendas WHERE id_orden = ? ORDER BY fecha_hora, id",
+                "SELECT id, fecha_hora, '' AS motivo, texto, '' AS rda_estado FROM historia_clinica_adendas WHERE id_orden = ? ORDER BY fecha_hora, id"}
+                Try
+                    tabla = New DataTable()
+                    Using conn As OdbcConnection = ConexionODBC.Open()
+                        Using cmd As New OdbcCommand(sql, conn)
+                            cmd.Parameters.AddWithValue("?", idOrden.ToString())
+                            Using adaptador As New OdbcDataAdapter(cmd)
+                                adaptador.Fill(tabla)
+                            End Using
+                        End Using
+                    End Using
+                    Return tabla
+                Catch
+                    ' Sin las columnas nuevas (falta Sql/rda_notas_aclaratorias.sql): consulta básica.
+                End Try
+            Next
+            Return tabla
+        End Function
+
+        ''' <summary>
+        ''' Guarda una nota aclaratoria (queda firmada a nombre de idUsuario con la hora del
+        ''' servidor) y deja constancia en la trazabilidad. Devuelve el id de la nota, o 0 si falló.
+        ''' Solo acepta la nota si idUsuario es quien firmó la historia.
+        ''' </summary>
+        Public Shared Function GuardarNotaAclaratoria(ByVal idOrden As Object, ByVal idUsuario As Object,
+                                                      ByVal motivo As String, ByVal texto As String) As Integer
+            If UsuarioFirma(idOrden) <> idUsuario.ToString() Then
+                Throw New InvalidOperationException("Solo el médico que firmó la historia puede registrar notas aclaratorias.")
+            End If
+            Using conn As OdbcConnection = ConexionODBC.Open()
+                Dim idHistoria As String = "0"
+                Using cmd As New OdbcCommand("SELECT id FROM historia_clinica WHERE id_orden = ? LIMIT 1", conn)
+                    cmd.Parameters.AddWithValue("?", idOrden.ToString())
+                    Dim v As Object = cmd.ExecuteScalar()
+                    If v IsNot Nothing AndAlso Not IsDBNull(v) Then idHistoria = v.ToString()
+                End Using
+                Using cmd As New OdbcCommand(
+                    "INSERT INTO historia_clinica_adendas (id_orden, id_historia, id_usuario, motivo, texto, rda_estado, fecha_hora) " &
+                    "VALUES (?, ?, ?, ?, ?, 'PENDIENTE', NOW())", conn)
+                    cmd.Parameters.AddWithValue("?", idOrden.ToString())
+                    cmd.Parameters.AddWithValue("?", idHistoria)
+                    cmd.Parameters.AddWithValue("?", idUsuario.ToString())
+                    cmd.Parameters.AddWithValue("?", motivo)
+                    cmd.Parameters.AddWithValue("?", texto)
+                    cmd.ExecuteNonQuery()
+                End Using
+                Dim idNota As Integer
+                Using cmd As New OdbcCommand("SELECT LAST_INSERT_ID()", conn)
+                    idNota = Convert.ToInt32(cmd.ExecuteScalar())
+                End Using
+                RegistrarTrazabilidad(idOrden, idUsuario, "ADENDA",
+                                      "Nota aclaratoria #" & idNota & ". Motivo: " & Left(motivo, 200))
+                Return idNota
+            End Using
+        End Function
+
+        ''' <summary>Datos de una nota: id_orden, id_usuario, motivo, texto, fecha_hora, rda_estado. Nothing si no existe.</summary>
+        Public Shared Function CargarNota(ByVal idNota As Integer) As DataRow
+            Dim tabla As New DataTable()
+            Try
+                Using conn As OdbcConnection = ConexionODBC.Open()
+                    Using cmd As New OdbcCommand("SELECT id, id_orden, id_usuario, motivo, texto, fecha_hora, rda_estado FROM historia_clinica_adendas WHERE id = ?", conn)
+                        cmd.Parameters.AddWithValue("?", idNota)
+                        Using adaptador As New OdbcDataAdapter(cmd)
+                            adaptador.Fill(tabla)
+                        End Using
+                    End Using
+                End Using
+            Catch
+                Return Nothing
+            End Try
+            Return If(tabla.Rows.Count > 0, tabla.Rows(0), Nothing)
+        End Function
+
+        ''' <summary>Ids de las notas de una orden que aún no llegan a MinSalud (PENDIENTE o ERROR).</summary>
+        Public Shared Function NotasPorEnviar(ByVal idOrden As Object) As List(Of Integer)
+            Dim ids As New List(Of Integer)()
+            Try
+                Using conn As OdbcConnection = ConexionODBC.Open()
+                    Using cmd As New OdbcCommand("SELECT id FROM historia_clinica_adendas WHERE id_orden = ? AND rda_estado IN ('PENDIENTE', 'ERROR') ORDER BY id", conn)
+                        cmd.Parameters.AddWithValue("?", idOrden.ToString())
+                        Using lector As OdbcDataReader = cmd.ExecuteReader()
+                            While lector.Read()
+                                ids.Add(Convert.ToInt32(lector(0)))
+                            End While
+                        End Using
+                    End Using
+                End Using
+            Catch
+            End Try
+            Return ids
+        End Function
+
+        Public Shared Sub ActualizarEstadoNota(ByVal idNota As Integer, ByVal estado As String)
+            Try
+                Using conn As OdbcConnection = ConexionODBC.Open()
+                    Using cmd As New OdbcCommand("UPDATE historia_clinica_adendas SET rda_estado = ?, rda_fecha = NOW() WHERE id = ?", conn)
+                        cmd.Parameters.AddWithValue("?", estado)
+                        cmd.Parameters.AddWithValue("?", idNota)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Using
+            Catch
+            End Try
+        End Sub
+#End Region
+
     End Class
 End Namespace
 

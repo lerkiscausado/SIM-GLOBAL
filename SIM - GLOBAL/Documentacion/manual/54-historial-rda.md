@@ -16,7 +16,7 @@ Cada vez que se firma una historia o un estudio, el SIM envía a MinSalud el **R
   - **Ambiente**: producción, pruebas o todos. Por defecto, el ambiente en uso. Lo enviado al ambiente de pruebas se conserva solo como soporte.
 - **Detalle**: al seleccionar un envío se ven el paciente, la orden, la fecha, el ambiente, el resultado en lenguaje sencillo y **qué hacer**.
 
-Cada atención genera dos envíos: **RDA-Paciente** (antecedentes del paciente) y **RDA-Consulta Externa** (la atención o el procedimiento).
+Cada atención genera dos envíos: **RDA-Paciente** (antecedentes del paciente) y **RDA-Consulta Externa** (la atención o el procedimiento). Además, cada [nota aclaratoria](cap:20-historia-clinica) de una historia firmada aparece como **Nota aclaratoria**; si tiene error, **Reenviar a MinSalud** vuelve a enviar esa misma nota.
 
 ## Botones
 
