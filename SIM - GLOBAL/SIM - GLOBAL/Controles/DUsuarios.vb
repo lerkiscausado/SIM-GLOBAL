@@ -55,6 +55,9 @@ Namespace Controles
                 If tabla.Columns.Contains("codigo_identidad_genero") Then
                     _usuarios.CodigoIdentidadGenero = _ds.Tables(0).Rows(0)("codigo_identidad_genero").ToString()
                 End If
+                If tabla.Columns.Contains("hora_nacimiento") Then
+                    _usuarios.HoraNacimiento = FormatoHora(_ds.Tables(0).Rows(0)("hora_nacimiento"))
+                End If
 
                 Return _usuarios
             Catch ex As Exception
@@ -214,6 +217,7 @@ Namespace Controles
                     Catch
                         ' Columnas RDA aún no existen en esta base: se ignora, no bloquea el guardado.
                     End Try
+                    GuardarHoraNacimiento(_usuarios, "id = ?", _usuarios.ID)
 
                 Else
                     ' Antes: INSERT posicional sin nombres de columna (VALUES(...)) - se rompería
@@ -266,12 +270,46 @@ Namespace Controles
                     Catch
                         ' Columnas RDA aún no existen en esta base: se ignora, no bloquea el registro.
                     End Try
+                    GuardarHoraNacimiento(_usuarios, "id_tipo_identificacion = ? AND identificacion = ?",
+                                          _usuarios.CodigotipoIdentificacion, _usuarios.Identificacion)
                 End If
 
             Catch ex As Exception
                 MessageBox.Show(ex.ToString())
             End Try
         End Sub
+        ''' <summary>
+        ''' Guarda la hora de nacimiento (columna de Sql/rda_usuarios_hora_nacimiento.sql).
+        ''' Aparte y defensivo: si la columna no existe todavía, no bloquea el guardado.
+        ''' </summary>
+        Private Shared Sub GuardarHoraNacimiento(_usuarios As Usuarios, condicion As String, ParamArray valores As Object())
+            Try
+                Using conn As OdbcConnection = ConexionODBC.Open()
+                    Using cmd As New OdbcCommand("UPDATE usuarios SET hora_nacimiento = ? WHERE " & condicion, conn)
+                        cmd.Parameters.AddWithValue("?", FormatoHora(_usuarios.HoraNacimiento))
+                        For Each v As Object In valores
+                            cmd.Parameters.AddWithValue("?", If(v, ""))
+                        Next
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End Using
+            Catch
+                ' Sin la columna hora_nacimiento: se ignora.
+            End Try
+        End Sub
+
+        ''' <summary>Normaliza a "HH:mm:ss"; cualquier valor vacío o inválido queda "00:00:00".</summary>
+        Public Shared Function FormatoHora(valor As Object) As String
+            If valor Is Nothing OrElse IsDBNull(valor) Then Return "00:00:00"
+            If TypeOf valor Is TimeSpan Then Return CType(valor, TimeSpan).ToString("hh\:mm\:ss")
+            If TypeOf valor Is DateTime Then Return CType(valor, DateTime).ToString("HH:mm:ss")
+            Dim t As TimeSpan
+            Dim texto As String = valor.ToString().Trim()
+            If texto.Length = 5 Then texto &= ":00"
+            If TimeSpan.TryParse(texto, t) AndAlso t >= TimeSpan.Zero AndAlso t < TimeSpan.FromDays(1) Then Return t.ToString("hh\:mm\:ss")
+            Return "00:00:00"
+        End Function
+
         Public Sub GuardarFoto(ByVal _usuarios As Usuarios)
             Try
                 Dim query As String = ""

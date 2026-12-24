@@ -2439,6 +2439,7 @@
     <None Include="Sql\rda_paso_produccion.sql" />
     <None Include="Sql\rda_notas_aclaratorias.sql" />
     <None Include="Sql\rda_documentos_pdf.sql" />
+    <None Include="Sql\rda_usuarios_hora_nacimiento.sql" />
   </ItemGroup>
   <Import Project="..\packages\Accord.Video.FFMPEG.3.8.0\build\Accord.Video.FFMPEG.targets" Condition="Exists('..\packages\Accord.Video.FFMPEG.3.8.0\build\Accord.Video.FFMPEG.targets')" />
 </Project>

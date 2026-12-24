@@ -3,6 +3,45 @@ Imports SIM___GLOBAL.Modelo
 Imports System.Text.RegularExpressions
 Imports System.IO
 Public Class frmUsuarios
+    ' Hora de nacimiento (RDA): se agrega por código junto a Edad, sin tocar el diseñador.
+    Private WithEvents teHoraNacimiento As DevExpress.XtraEditors.TimeEdit
+    Private lblHoraNacimiento As DevExpress.XtraEditors.LabelControl
+
+    Private Sub CrearCampoHoraNacimiento()
+        If teHoraNacimiento IsNot Nothing Then Exit Sub
+        lblHoraNacimiento = New DevExpress.XtraEditors.LabelControl With {.Text = "Hora", .Location = New System.Drawing.Point(370, txtEdad.Top + 3)}
+        teHoraNacimiento = New DevExpress.XtraEditors.TimeEdit With {.Location = New System.Drawing.Point(400, txtEdad.Top), .Size = New System.Drawing.Size(96, txtEdad.Height),
+                                                                    .Name = "teHoraNacimiento", .TabIndex = txtEdad.TabIndex + 1}
+        teHoraNacimiento.Properties.Mask.EditMask = "HH:mm"
+        teHoraNacimiento.Properties.Mask.UseMaskAsDisplayFormat = True
+        teHoraNacimiento.Properties.DisplayFormat.FormatString = "HH:mm"
+        teHoraNacimiento.Properties.EditFormat.FormatString = "HH:mm"
+        teHoraNacimiento.Properties.NullText = "00:00"
+        teHoraNacimiento.ToolTip = "Hora de nacimiento (la pide MinSalud en el RDA). Si no se conoce, déjela en 00:00."
+        txtEdad.Parent.Controls.Add(lblHoraNacimiento)
+        txtEdad.Parent.Controls.Add(teHoraNacimiento)
+        teHoraNacimiento.BringToFront()
+        lblHoraNacimiento.BringToFront()
+    End Sub
+
+    Private Function HoraNacimientoCapturada() As String
+        If teHoraNacimiento Is Nothing OrElse teHoraNacimiento.EditValue Is Nothing OrElse IsDBNull(teHoraNacimiento.EditValue) Then Return "00:00:00"
+        Return Convert.ToDateTime(teHoraNacimiento.EditValue).ToString("HH:mm") & ":00"
+    End Function
+
+    Private Sub MostrarHoraNacimiento(hora As String)
+        If teHoraNacimiento Is Nothing Then Exit Sub
+        Dim t As TimeSpan
+        If TimeSpan.TryParse(If(hora, ""), t) Then
+            teHoraNacimiento.EditValue = DateTime.Today.Add(t)
+        Else
+            teHoraNacimiento.EditValue = DateTime.Today
+        End If
+    End Sub
+
+    Private Sub teHoraNacimiento_EditValueChanged(sender As Object, e As EventArgs) Handles teHoraNacimiento.EditValueChanged
+        ActivarGuardar()
+    End Sub
     Dim _ds As DataSet
     Dim _dUsuarios = New DUsuarios
     Dim _Clientes As New SIM___GLOBAL.Modelo.Clientes
@@ -117,6 +156,7 @@ Public Class frmUsuarios
         _usuarios.CodigoEtnia = ObtenerCodigoDeCombo(cboEtnia)
         _usuarios.CodigoDiscapacidad = ObtenerCodigoDeCombo(cboDiscapacidad)
         _usuarios.CodigoIdentidadGenero = ObtenerCodigoDeCombo(cboIdentidadGenero)
+        _usuarios.HoraNacimiento = HoraNacimientoCapturada()
         _dUsuarios.Guardar(_usuarios)
     End Sub
     Private Sub GuardarClientes()
@@ -150,6 +190,7 @@ Public Class frmUsuarios
         SeleccionarItemComboPorCodigo(cboEtnia, "99")   ' Ninguna de las anteriores (valor por defecto)
         SeleccionarItemComboPorCodigo(cboDiscapacidad, "08")  ' Sin discapacidad (valor por defecto)
         cboIdentidadGenero.SelectedIndex = -1
+        If teHoraNacimiento IsNot Nothing Then teHoraNacimiento.EditValue = DateTime.Today
         txtDireccion.Text = ""
         txtTelefono.Text = ""
         txtCorreoElectronico.Text = ""
@@ -174,6 +215,7 @@ Public Class frmUsuarios
 
     End Sub
     Private Sub frmUsuarios_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        CrearCampoHoraNacimiento()
         Try
             'Cargamos FOTO Temporal
             'Select Case Licencia
@@ -325,6 +367,7 @@ Public Class frmUsuarios
                     SeleccionarItemComboPorCodigo(cboEtnia, _usuarios.CodigoEtnia)
                     SeleccionarItemComboPorCodigo(cboDiscapacidad, _usuarios.CodigoDiscapacidad)
                     SeleccionarItemComboPorCodigo(cboIdentidadGenero, _usuarios.CodigoIdentidadGenero)
+                    MostrarHoraNacimiento(_usuarios.HoraNacimiento)
                     txtDireccion.Text = _usuarios.Direccion
                     txtTelefono.Text = _usuarios.Telefono
                     txtCorreoElectronico.Text = _usuarios.CorreoElectronico

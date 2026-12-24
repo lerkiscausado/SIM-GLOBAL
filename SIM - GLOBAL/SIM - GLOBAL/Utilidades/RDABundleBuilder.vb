@@ -367,14 +367,14 @@ Namespace Utilidades
                 {"birthDate", If(paciente.FechaNacimiento = Date.MinValue, Nothing, paciente.FechaNacimiento.ToString("yyyy-MM-dd"))}
             }
 
-            ' Hora de nacimiento (ExtensionBirthTime en _birthDate, HH:MM:SS). El SIM no la
-            ' registra: se envía el valor por defecto 00:00:00 que indicó MinSalud.
+            ' Hora de nacimiento (ExtensionBirthTime en _birthDate, HH:MM:SS): la registrada en
+            ' Pacientes, o el valor por defecto 00:00:00 que indicó MinSalud.
             If patient("birthDate") IsNot Nothing AndAlso patient("birthDate").Type <> JTokenType.Null Then
                 patient("_birthDate") = New JObject From {
                     {"extension", New JArray From {
                         New JObject From {
                             {"url", BASE_RDA & "/StructureDefinition/ExtensionBirthTime"},
-                            {"valueTime", HORA_NACIMIENTO_POR_DEFECTO}
+                            {"valueTime", SIM___GLOBAL.Controles.DUsuarios.FormatoHora(If(paciente.HoraNacimiento, HORA_NACIMIENTO_POR_DEFECTO))}
                         }
                     }}
                 }

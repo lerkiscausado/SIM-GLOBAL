@@ -206,6 +206,8 @@
         Public Property CodigoEtnia As String
         Public Property CodigoDiscapacidad As String
         Public Property CodigoIdentidadGenero As String
+        ''' <summary>Hora de nacimiento "HH:mm:ss" (RDA). "00:00:00" si no se conoce.</summary>
+        Public Property HoraNacimiento As String = "00:00:00"
     End Class
 End Namespace
 
