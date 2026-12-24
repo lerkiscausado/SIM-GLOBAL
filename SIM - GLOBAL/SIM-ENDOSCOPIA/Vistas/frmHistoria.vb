@@ -982,6 +982,17 @@ Public Class frmHistoria
                             Dim idDetalleRDA As Integer = Val(lblIdDetalleOrden.Text)
 
                             If idOrdenRDA > 0 AndAlso idUsuarioRDA > 0 Then
+                                ' PDF real de la historia firmada para el RDA (Documentos de soporte).
+                                ' Se genera aquí, en la pantalla, porque usa Crystal Reports.
+                                Try
+                                    Cursor = Cursors.WaitCursor
+                                    SIM___GLOBAL.Utilidades.RDAPdfAtencion.GenerarYGuardarHistoria(idOrdenRDA, idDetalleRDA, IdEmpleado)
+                                Catch
+                                    ' Sin PDF real el RDA lleva un resumen en PDF.
+                                Finally
+                                    Cursor = Cursors.Default
+                                End Try
+
                                 Dim toastPaciente As New SIM___GLOBAL.frmToastRDA("RDA-Paciente")
                                 toastPaciente.Show()
                                 SIM___GLOBAL.Controles.DRDAPaciente.EnviarEnSegundoPlano(idOrdenRDA, idUsuarioRDA, idEspecialistaRDA,

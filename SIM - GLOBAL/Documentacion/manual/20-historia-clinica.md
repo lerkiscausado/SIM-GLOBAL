@@ -19,7 +19,7 @@ Muestra las atenciones que cualquier institución del país ha reportado a MinSa
 1. Seleccione el paciente en Pacientes por Atender.
 2. Pulse **Atenciones en MinSalud**. El SIM consulta con el documento del paciente seleccionado; no se puede consultar a otra persona.
 3. A la izquierda salen las **últimas 30 atenciones**, de la más reciente a la más antigua, con fecha, tipo, institución y profesional.
-4. Pulse una atención para ver su contenido a la derecha. Si trae un documento, pulse **Abrir PDF**.
+4. Pulse una atención para ver su contenido a la derecha. Si trae un documento, pulse **Abrir PDF**. El PDF se abre en el lector de PDF del equipo.
 
 > Solo los profesionales de la salud pueden consultar: MinSalud registra cada consulta a nombre del médico en sesión. El SIM también la anota en la trazabilidad de la historia. La información se muestra pero no se guarda en el SIM.
 
@@ -69,6 +69,10 @@ Las pestañas siguen el orden de la consulta:
 4. El SIM pregunta si desea imprimir la historia.
 
 > **Importante:** una historia firmada **no se puede modificar** (Resolución 3100). Si intenta guardar cambios, el SIM lo impide y deja registro del intento. Para corregir o completar una historia firmada, el médico que la firmó registra una **nota aclaratoria** (ver abajo).
+
+## PDF de la atención que recibe MinSalud
+
+Al firmar la historia, el SIM genera el PDF de la historia (el mismo que se imprime) y lo envía a MinSalud dentro del Resumen Digital de Atención. Es el documento que ven los médicos de otras instituciones en su visor. Si la historia se firmó antes de esta versión, se envía un resumen en PDF con los datos básicos de la atención.
 
 ## Notas aclaratorias
 

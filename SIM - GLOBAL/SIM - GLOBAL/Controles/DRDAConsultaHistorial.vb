@@ -321,10 +321,38 @@ Namespace Controles
                     Seccion(sb, TryCast(s, JObject), indice, vista.Adjuntos, 2)
                 Next
             End If
+
+            ' Documentos que trae el RDA pero no están en ninguna sección: también se muestran.
+            Dim mostrados As New HashSet(Of JObject)(ReferenciasEnSecciones(secciones, indice))
+            Dim sueltos As New List(Of JObject)()
+            For Each entradaDoc As JToken In If(TryCast(documento("entry"), JArray), New JArray())
+                Dim recursoDoc As JObject = TryCast(entradaDoc("resource"), JObject)
+                If recursoDoc IsNot Nothing AndAlso recursoDoc.Value(Of String)("resourceType") = "DocumentReference" AndAlso Not mostrados.Contains(recursoDoc) Then sueltos.Add(recursoDoc)
+            Next
+            If sueltos.Count > 0 Then
+                sb.Append("<div class='seccion'><h2>Documentos adjuntos</h2><ul>")
+                For Each suelto As JObject In sueltos
+                    sb.Append("<li>").Append(ResumenRecurso(suelto, indice, vista.Adjuntos)).Append("</li>")
+                Next
+                sb.Append("</ul></div>")
+            End If
             sb.Append("<p class='pie'>Documento consultado en MinSalud (Interoperabilidad de Historia Clínica). Identificador: ").Append(H(c.Value(Of String)("id"))).Append("</p>")
             sb.Append("</body></html>")
             vista.Html = sb.ToString()
             Return vista
+        End Function
+
+        Private Shared Iterator Function ReferenciasEnSecciones(secciones As JArray, indice As Dictionary(Of String, JObject)) As IEnumerable(Of JObject)
+            If secciones Is Nothing Then Return
+            For Each s As JToken In secciones
+                For Each e As JToken In If(TryCast(s("entry"), JArray), New JArray())
+                    Dim r As JObject = Resolver(e.Value(Of String)("reference"), indice)
+                    If r IsNot Nothing Then Yield r
+                Next
+                For Each anidado As JObject In ReferenciasEnSecciones(TryCast(s("section"), JArray), indice)
+                    Yield anidado
+                Next
+            Next
         End Function
 
         Private Shared Sub Seccion(sb As StringBuilder, s As JObject, indice As Dictionary(Of String, JObject), adjuntos As List(Of Adjunto), nivel As Integer)
@@ -420,10 +448,13 @@ Namespace Controles
                         If adj Is Nothing Then Continue For
                         Dim datos As String = If(adj.Value(Of String)("data"), "")
                         Dim tituloAdj As String = If(adj.Value(Of String)("title"), If(desc <> "", desc, "documento"))
+                        ' El perfil EPI de MinSalud lleva el tipo en content.format.code, no en contentType.
+                        Dim tipoContenido As String = If(adj.Value(Of String)("contentType"), If(contenido.SelectToken("format.code")?.ToString(), ""))
+                        If tipoContenido = "" AndAlso datos.StartsWith("JVBER") Then tipoContenido = "application/pdf" ' "%PDF" en base64
                         If datos <> "" Then
-                            adjuntos.Add(New Adjunto With {.Titulo = tituloAdj, .TipoContenido = If(adj.Value(Of String)("contentType"), ""), .DatosBase64 = datos})
+                            adjuntos.Add(New Adjunto With {.Titulo = tituloAdj, .TipoContenido = tipoContenido, .DatosBase64 = datos})
                             sb.Append(" &nbsp;<a href='http://sim.local/adjunto/").Append(adjuntos.Count - 1).Append("'>Abrir ").
-                               Append(H(If(If(adj.Value(Of String)("contentType"), "").Contains("pdf"), "PDF", "archivo"))).Append("</a>")
+                               Append(H(If(tipoContenido.ToLowerInvariant().Contains("pdf"), "PDF", "archivo"))).Append("</a>")
                         Else
                             sb.Append(" <span class='det'>(archivo disponible solo en MinSalud)</span>")
                         End If

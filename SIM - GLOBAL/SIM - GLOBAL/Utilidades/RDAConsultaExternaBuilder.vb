@@ -58,7 +58,8 @@ Namespace Utilidades
             Optional cupsProcedimientoCodigo As String = Nothing,
             Optional cupsProcedimientoTexto As String = Nothing,
             Optional fechaInicioEncuentro As Date? = Nothing,
-            Optional fechaFinEncuentro As Date? = Nothing) As String
+            Optional fechaFinEncuentro As Date? = Nothing,
+            Optional pdfAtencionBase64 As String = Nothing) As String
 
             If paciente Is Nothing Then Throw New ArgumentException("No se encontró información del paciente para armar el RDA de Consulta Externa.")
             If especialista Is Nothing OrElse String.IsNullOrWhiteSpace(especialista.Identificacion) Then
@@ -176,7 +177,9 @@ Namespace Utilidades
                 {"securityLabel", New JArray From {New JObject From {{"coding", New JArray From {New JObject From {{"system", "http://terminology.hl7.org/CodeSystem/v3-Confidentiality"}, {"code", "R"}, {"display", "restricted"}}}}}}},
                 {"content", New JArray From {
                     New JObject From {
-                        {"attachment", New JObject From {{"data", GenerarPdfResumenBase64(paciente, especialista, diagnosticoCie10Texto)}}},
+                        {"attachment", New JObject From {{"data", If(String.IsNullOrWhiteSpace(pdfAtencionBase64),
+                            GenerarPdfResumenBase64(paciente, especialista, nombreOrganizacion, diagnosticoCie10Codigo, diagnosticoCie10Texto, cupsConsultaTexto, inicio),
+                            pdfAtencionBase64)}}},
                         {"format", New JObject From {{"system", "urn:ietf:bcp:13"}, {"code", "application/pdf"}, {"display", "PDF"}}}
                     }
                 }}
@@ -436,24 +439,34 @@ Namespace Utilidades
             }
         End Function
 
-        ''' <summary>Genera un PDF mínimo válido en base64 con un resumen breve del encuentro.</summary>
-        Private Function GenerarPdfResumenBase64(paciente As Usuarios, especialista As Especialista, diagnostico As String) As String
-            Dim texto As String = $"Resumen RDA - Consulta - {paciente.PrimerNombre} {paciente.PrimerApellido} - CC {paciente.Identificacion} - Dx: {diagnostico}"
-            If texto.Length > 90 Then texto = texto.Substring(0, 90)
-            Dim contenido As String =
-                "%PDF-1.4" & vbLf &
-                "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj" & vbLf &
-                "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj" & vbLf &
-                "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>endobj" & vbLf &
-                "4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj" & vbLf &
-                "5 0 obj<</Length " & (texto.Length + 40).ToString() & ">>" & vbLf &
-                "stream" & vbLf &
-                "BT /F1 12 Tf 50 750 Td (" & texto.Replace("(", "").Replace(")", "") & ") Tj ET" & vbLf &
-                "endstream" & vbLf &
-                "endobj" & vbLf &
-                "xref" & vbLf & "0 6" & vbLf & "0000000000 65535 f " & vbLf &
-                "trailer<</Size 6/Root 1 0 R>>" & vbLf & "startxref" & vbLf & "0" & vbLf & "%%EOF"
-            Return Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes(contenido))
+        ''' <summary>
+        ''' Resumen en PDF de la atención, para cuando no hay PDF real guardado de la historia
+        ''' (ver RDAPdfAtencion). Antes era un PDF armado a mano y mal formado que el visor de
+        ''' MinSalud no podía abrir.
+        ''' </summary>
+        Private Function GenerarPdfResumenBase64(paciente As Usuarios, especialista As Especialista, nombreOrganizacion As String,
+                                                 diagnosticoCodigo As String, diagnosticoTexto As String, servicio As String, fecha As Date) As String
+            Dim nombrePaciente As String = String.Join(" ", {paciente.PrimerNombre, paciente.SegundoNombre, paciente.PrimerApellido, paciente.SegundoApellido}.
+                                                       Where(Function(x) Not String.IsNullOrWhiteSpace(x)))
+            Dim nombreMedico As String = String.Join(" ", {especialista.PrimerNombre, especialista.SegundoNombre, especialista.PrimerApellido, especialista.SegundoApellido}.
+                                                     Where(Function(x) Not String.IsNullOrWhiteSpace(x)))
+            If nombreMedico = "" Then nombreMedico = If(especialista.Nombre, "")
+            Dim lineas As New List(Of String) From {
+                "Institución: " & nombreOrganizacion,
+                "Fecha de la atención: " & fecha.ToString("dd/MM/yyyy HH:mm"),
+                "",
+                "Paciente: " & nombrePaciente,
+                "Documento: " & If(paciente.CodigotipoIdentificacion, "") & " " & paciente.Identificacion,
+                "",
+                "Servicio: " & If(servicio, ""),
+                "Diagnóstico principal: " & If(diagnosticoCodigo, "") & " " & If(diagnosticoTexto, ""),
+                "",
+                "Profesional: " & nombreMedico,
+                "Registro / documento: " & If(especialista.IdTipoIdentificacion, "") & " " & especialista.Identificacion,
+                "",
+                "Resumen generado por el SIM para el Resumen Digital de Atención (RDA)."
+            }
+            Return RDAPdfAtencion.ResumenPdfBase64("Resumen de la atención - Consulta externa", lineas)
         End Function
 
         Private Function EnvolverRecurso(recurso As JObject) As JObject

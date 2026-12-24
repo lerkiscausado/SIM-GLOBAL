@@ -295,6 +295,7 @@
     <Compile Include="Controles\DRDAConsultaExterna.vb" />
     <Compile Include="Controles\DRDANotaAclaratoria.vb" />
     <Compile Include="Controles\DRDAConsultaHistorial.vb" />
+    <Compile Include="Utilidades\RDAPdfAtencion.vb" />
     <Compile Include="Controles\DRDAPaciente.vb" />
     <Compile Include="Controles\DRegistroAnestesia.vb" />
     <Compile Include="Controles\DRegistroAnestesiaMedicamentos.vb" />
@@ -2437,6 +2438,7 @@
     <None Include="Sql\rda_migracion_consolidada_idempotente.sql" />
     <None Include="Sql\rda_paso_produccion.sql" />
     <None Include="Sql\rda_notas_aclaratorias.sql" />
+    <None Include="Sql\rda_documentos_pdf.sql" />
   </ItemGroup>
   <Import Project="..\packages\Accord.Video.FFMPEG.3.8.0\build\Accord.Video.FFMPEG.targets" Condition="Exists('..\packages\Accord.Video.FFMPEG.3.8.0\build\Accord.Video.FFMPEG.targets')" />
 </Project>

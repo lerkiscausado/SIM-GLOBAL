@@ -112,6 +112,10 @@ Namespace Controles
                 Dim diagnosticoTexto As String = detalle.Value.DiagnosticoTexto
                 Dim urlEnvio As String = config.UrlBaseApi.TrimEnd("/"c) & "/Composition/$enviar-rda-consulta"
 
+                ' PDF real de la historia, guardado al firmar (RDAPdfAtencion). Si no hay, el
+                ' builder arma un resumen en PDF.
+                Dim pdfAtencion As String = RDAPdfAtencion.CargarPdfBase64(idOrden, idDetalleOrden)
+
                 ' 7. Enviar. MinSalud exige que Condition.code.coding.display sea EXACTAMENTE el
                 '    texto oficial del CIE-10 (ej. K30X = "DISPEPSIA FUNCIONAL", no "DISPEPSIA");
                 '    si no, responde 400. Si el catálogo local difiere, se toma el display oficial
@@ -131,7 +135,8 @@ Namespace Controles
                         repsHealthcareServiceCodigo:=REPS_SERVICIO_CODIGO,
                         repsHealthcareServiceTexto:=REPS_SERVICIO_TEXTO,
                         cupsProcedimientoCodigo:=cupsProcedimientoCodigo,
-                        cupsProcedimientoTexto:=cupsProcedimientoTexto)
+                        cupsProcedimientoTexto:=cupsProcedimientoTexto,
+                        pdfAtencionBase64:=pdfAtencion)
 
                     Using client As New HttpClient()
                         Dim request As New HttpRequestMessage(HttpMethod.Post, urlEnvio)
