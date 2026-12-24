@@ -1,5 +1,7 @@
-﻿Imports Newtonsoft.Json.Linq
+﻿Imports System.Data.Odbc
+Imports Newtonsoft.Json.Linq
 Imports SIM___GLOBAL.Modelo
+Imports SIM___GLOBAL.My.Controles
 
 Namespace Utilidades
 
@@ -224,7 +226,11 @@ Namespace Utilidades
             Return seccion
         End Function
 
-        Private Function ConstruirPatient(idPaciente As String, paciente As Usuarios) As JObject
+        ''' <summary>
+        ''' Patient completo (perfil PatientRDA). Lo usan el RDA-Paciente y el RDA-Consulta
+        ''' Externa, para que MinSalud reciba los mismos datos del paciente en los dos.
+        ''' </summary>
+        Friend Function ConstruirPatient(idPaciente As String, paciente As Usuarios) As JObject
             Dim generoFhir As String = "unknown"
             If paciente.Sexo IsNot Nothing Then
                 Select Case paciente.Sexo.Trim().ToUpperInvariant()
@@ -274,6 +280,10 @@ Namespace Utilidades
                 }}
             }
             If Not String.IsNullOrWhiteSpace(paciente.CodigoMunicipio) Then
+                ' city (1..1) es el NOMBRE del municipio de residencia; el código DIVIPOLA va
+                ' aparte, en la extensión de _city. Sin el nombre, el visor de MinSalud muestra
+                ' el municipio de residencia vacío (sesión de visto bueno del 2026-12-22).
+                direccion("city") = NombreMunicipio(paciente.CodigoMunicipio)
                 direccion("_city") = New JObject From {
                     {"extension", New JArray From {
                         New JObject From {
@@ -283,20 +293,19 @@ Namespace Utilidades
                     }}
                 }
             End If
-            If Not String.IsNullOrWhiteSpace(paciente.Zona) Then
-                Dim codZona As String = If(paciente.Zona.Trim().ToUpperInvariant() = "R", "02", "01")
-                Dim displayZona As String = If(codZona = "02", "Rural", "Urbana")
-                direccion("extension") = New JArray From {
-                    New JObject From {
-                        {"url", BASE_RDA & "/StructureDefinition/ExtensionResidenceZone"},
-                        {"valueCoding", New JObject From {
-                            {"system", BASE_RDA & "/CodeSystem/ColombianResidenceZone"},
-                            {"code", codZona},
-                            {"display", displayZona}
-                        }}
-                    }
+            ' Zona de residencia: obligatoria (1..1). Sin dato se envía Urbana.
+            Dim codZona As String = If(If(paciente.Zona, "").Trim().ToUpperInvariant() = "R", "02", "01")
+            Dim displayZona As String = If(codZona = "02", "Rural", "Urbana")
+            direccion("extension") = New JArray From {
+                New JObject From {
+                    {"url", BASE_RDA & "/StructureDefinition/ExtensionResidenceZone"},
+                    {"valueCoding", New JObject From {
+                        {"system", BASE_RDA & "/CodeSystem/ColombianResidenceZone"},
+                        {"code", codZona},
+                        {"display", displayZona}
+                    }}
                 }
-            End If
+            }
 
             ' ── Extensiones obligatorias del perfil PatientRDA (mínimo 3: Nationality, Ethnicity,
             ' Disability). Se usa el dato real capturado en frmUsuarios (cboPais/cboEtnia/
@@ -323,14 +332,14 @@ Namespace Utilidades
                 }
             }
 
-            ' Identidad de género: opcional (no exigido por el validador), se incluye solo si el
-            ' paciente la tiene capturada.
-            If Not String.IsNullOrWhiteSpace(paciente.CodigoIdentidadGenero) Then
-                extensionesPaciente.Add(New JObject From {
-                    {"url", BASE_RDA & "/StructureDefinition/ExtensionPatientGenderIdentity"},
-                    {"valueCoding", New JObject From {{"system", BASE_RDA & "/CodeSystem/ColombianGenderIdentity"}, {"code", paciente.CodigoIdentidadGenero}, {"display", DisplayIdentidadGenero(paciente.CodigoIdentidadGenero)}}}
-                })
-            End If
+            ' Identidad de género: el perfil la tiene como opcional, pero MinSalud la revisa en su
+            ' visor. Si el paciente no la tiene registrada (pacientes antiguos) se envía
+            ' "05 - No lo declara", igual que los demás valores por defecto.
+            Dim codigoIdentidad As String = If(String.IsNullOrWhiteSpace(paciente.CodigoIdentidadGenero), "05", paciente.CodigoIdentidadGenero.Trim())
+            extensionesPaciente.Add(New JObject From {
+                {"url", BASE_RDA & "/StructureDefinition/ExtensionPatientGenderIdentity"},
+                {"valueCoding", New JObject From {{"system", BASE_RDA & "/CodeSystem/ColombianGenderIdentity"}, {"code", codigoIdentidad}, {"display", DisplayIdentidadGenero(codigoIdentidad)}}}
+            })
 
             Dim patient As New JObject From {
                 {"resourceType", "Patient"},
@@ -357,6 +366,19 @@ Namespace Utilidades
                 {"gender", generoFhir},
                 {"birthDate", If(paciente.FechaNacimiento = Date.MinValue, Nothing, paciente.FechaNacimiento.ToString("yyyy-MM-dd"))}
             }
+
+            ' Hora de nacimiento (ExtensionBirthTime en _birthDate, HH:MM:SS). El SIM no la
+            ' registra: se envía el valor por defecto 00:00:00 que indicó MinSalud.
+            If patient("birthDate") IsNot Nothing AndAlso patient("birthDate").Type <> JTokenType.Null Then
+                patient("_birthDate") = New JObject From {
+                    {"extension", New JArray From {
+                        New JObject From {
+                            {"url", BASE_RDA & "/StructureDefinition/ExtensionBirthTime"},
+                            {"valueTime", HORA_NACIMIENTO_POR_DEFECTO}
+                        }
+                    }}
+                }
+            End If
 
             ' Extensión obligatoria de género biológico dentro de Patient.gender (_gender), separada
             ' del campo "gender" administrativo de FHIR.
@@ -579,6 +601,45 @@ Namespace Utilidades
                 Case "08" : Return "Sin discapacidad"
                 Case Else : Return codigo
             End Select
+        End Function
+
+        Public Const HORA_NACIMIENTO_POR_DEFECTO As String = "00:00:00"
+
+        Private ReadOnly nombresMunicipio As New Dictionary(Of String, String)()
+
+        ''' <summary>
+        ''' Nombre del municipio a partir del código DIVIPOLA de 5 dígitos guardado en
+        ''' usuarios.codigo_municipio (2 del departamento + 3 del municipio), con la tabla
+        ''' municipios del SIM. Si no se encuentra se devuelve el código, para no dejar vacío
+        ''' un campo obligatorio.
+        ''' </summary>
+        Friend Function NombreMunicipio(codigo As String) As String
+            Dim c As String = If(codigo, "").Trim()
+            If c = "" Then Return ""
+            SyncLock nombresMunicipio
+                If nombresMunicipio.ContainsKey(c) Then Return nombresMunicipio(c)
+            End SyncLock
+            Dim nombre As String = c
+            If c.Length = 5 Then
+                Try
+                    Using conn As OdbcConnection = ConexionODBC.Open()
+                        Using cmd As New OdbcCommand("SELECT nombre_municipio FROM municipios WHERE codigo_departamento = ? AND codigo_municipio = ? LIMIT 1", conn)
+                            cmd.Parameters.AddWithValue("?", c.Substring(0, 2))
+                            cmd.Parameters.AddWithValue("?", c.Substring(2, 3))
+                            Dim v As Object = cmd.ExecuteScalar()
+                            If v IsNot Nothing AndAlso Not IsDBNull(v) AndAlso v.ToString().Trim() <> "" Then
+                                nombre = Globalization.CultureInfo.GetCultureInfo("es-CO").TextInfo.ToTitleCase(v.ToString().Trim().ToLower())
+                            End If
+                        End Using
+                    End Using
+                Catch
+                    ' Sin conexión o sin la tabla: se envía el código.
+                End Try
+            End If
+            SyncLock nombresMunicipio
+                nombresMunicipio(c) = nombre
+            End SyncLock
+            Return nombre
         End Function
 
         Private Function DisplayIdentidadGenero(codigo As String) As String

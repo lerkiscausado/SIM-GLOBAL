@@ -251,7 +251,7 @@ Namespace Utilidades
             ' ── Bundle final ───────────────────────────────────────────────────────
             Dim entradas As New JArray
             entradas.Add(EnvolverRecurso(composition))
-            entradas.Add(EnvolverRecurso(ConstruirPatientSimple(idPaciente, paciente)))
+            entradas.Add(EnvolverRecurso(RDABundleBuilder.ConstruirPatient(idPaciente, paciente))) ' mismo Patient completo del RDA-Paciente
             entradas.Add(EnvolverRecurso(ConstruirOrganizationSimple(idOrganizacion, config, nombreOrganizacion)))
             entradas.Add(EnvolverRecurso(ConstruirPractitionerSimple(idPractitioner, especialista)))
             entradas.Add(EnvolverRecurso(ConstruirLocationSimple(idLocation, idOrganizacion, config, nombreOrganizacion)))
@@ -281,83 +281,9 @@ Namespace Utilidades
             }
         End Function
 
-        ' Nota: estas construcciones de Patient/Organization/Practitioner/Location son deliberadamente
-        ' independientes de RDABundleBuilder (aunque haya solapamiento) para no acoplar los dos tipos
-        ' de documento - cada perfil de documento puede evolucionar sus reglas por separado.
-
-        Private Function ConstruirPatientSimple(idPaciente As String, paciente As Usuarios) As JObject
-            Dim generoFhir As String = "unknown"
-            Dim codigoGenero As String = Nothing
-            If paciente.Sexo IsNot Nothing Then
-                Select Case paciente.Sexo.Trim().ToUpperInvariant()
-                    Case "M" : generoFhir = "male" : codigoGenero = "01"
-                    Case "F" : generoFhir = "female" : codigoGenero = "02"
-                End Select
-            End If
-
-            Dim nombresValidos As String() = {paciente.PrimerNombre, paciente.SegundoNombre}.
-                Where(Function(n) Not String.IsNullOrWhiteSpace(n)).ToArray()
-            Dim given As New JArray()
-            For Each n In nombresValidos
-                given.Add(n)
-            Next
-
-            Dim patient As New JObject From {
-                {"resourceType", "Patient"},
-                {"id", idPaciente},
-                {"meta", New JObject From {{"profile", New JArray From {BASE_RDA & "/StructureDefinition/PatientRDA"}}}},
-                {"extension", New JArray From {
-                    New JObject From {{"url", BASE_RDA & "/StructureDefinition/ExtensionPatientNationality"}, {"valueCoding", New JObject From {{"system", BASE_RDA & "/CodeSystem/ISO31661"}, {"code", "170"}, {"display", "Colombia"}}}},
-                    New JObject From {{"url", BASE_RDA & "/StructureDefinition/ExtensionPatientEthnicity"}, {"valueCoding", New JObject From {{"system", BASE_RDA & "/CodeSystem/ColombianEthnicGroup"}, {"code", "99"}, {"display", "Ninguna de las anteriores"}}}},
-                    New JObject From {{"url", BASE_RDA & "/StructureDefinition/ExtensionPatientDisability"}, {"valueCoding", New JObject From {{"system", BASE_RDA & "/CodeSystem/ColombianDisabilityClassification"}, {"code", "08"}, {"display", "Sin discapacidad"}}}}
-                }},
-                {"identifier", New JArray From {
-                    New JObject From {
-                        {"id", "NationalPersonIdentifier-0"},
-                        {"type", New JObject From {{"coding", New JArray From {
-                            New JObject From {{"system", "http://terminology.hl7.org/CodeSystem/v2-0203"}, {"code", "PN"}, {"display", "Person number"}},
-                            New JObject From {{"system", BASE_RDA & "/CodeSystem/ColombianPersonIdentifier"}, {"code", paciente.CodigotipoIdentificacion}, {"display", "Cédula ciudadanía"}}
-                        }}}},
-                        {"use", "official"},
-                        {"system", BASE_RDA & "/NamingSystem/RNEC"},
-                        {"value", paciente.Identificacion}
-                    }
-                }},
-                {"name", New JArray From {New JObject From {
-                    {"use", "official"},
-                    {"family", (paciente.PrimerApellido & " " & paciente.SegundoApellido).Trim()},
-                    {"_family", New JObject From {{"extension", New JArray From {
-                        New JObject From {{"url", BASE_RDA & "/StructureDefinition/ExtensionFathersFamilyName"}, {"valueString", paciente.PrimerApellido}},
-                        New JObject From {{"url", BASE_RDA & "/StructureDefinition/ExtensionMothersFamilyName"}, {"valueString", paciente.SegundoApellido}}
-                    }}}},
-                    {"given", given}
-                }}},
-                {"active", True},
-                {"gender", generoFhir}
-            }
-            If codigoGenero IsNot Nothing Then
-                patient("_gender") = New JObject From {{"extension", New JArray From {New JObject From {{"url", BASE_RDA & "/StructureDefinition/ExtensionBiologicalGender"}, {"valueCoding", New JObject From {{"system", BASE_RDA & "/CodeSystem/ColombianGenderGroup"}, {"code", codigoGenero}, {"display", If(codigoGenero = "01", "Hombre", "Mujer")}}}}}}}
-            End If
-            If paciente.FechaNacimiento <> Date.MinValue Then
-                patient("birthDate") = paciente.FechaNacimiento.ToString("yyyy-MM-dd")
-            End If
-            If Not String.IsNullOrWhiteSpace(paciente.CodigoMunicipio) Then
-                Dim direccion As New JObject From {
-                    {"id", "HomeAddress-0"},
-                    {"use", "home"}, {"type", "physical"},
-                    {"country", "Colombia"},
-                    {"_country", New JObject From {{"extension", New JArray From {New JObject From {{"url", BASE_RDA & "/StructureDefinition/ExtensionCountryCode"}, {"valueCoding", New JObject From {{"system", BASE_RDA & "/CodeSystem/ISO31661"}, {"code", "170"}}}}}}}},
-                    {"_city", New JObject From {{"extension", New JArray From {New JObject From {{"url", BASE_RDA & "/StructureDefinition/ExtensionDivipolaMunicipality"}, {"valueCoding", New JObject From {{"system", BASE_RDA & "/CodeSystem/DIVIPOLA"}, {"code", paciente.CodigoMunicipio}}}}}}}}
-                }
-                If Not String.IsNullOrWhiteSpace(paciente.Zona) Then
-                    Dim codZona As String = If(paciente.Zona.Trim().ToUpperInvariant() = "R", "02", "01")
-                    Dim displayZona As String = If(codZona = "02", "Rural", "Urbana")
-                    direccion("extension") = New JArray From {New JObject From {{"url", BASE_RDA & "/StructureDefinition/ExtensionResidenceZone"}, {"valueCoding", New JObject From {{"system", BASE_RDA & "/CodeSystem/ColombianResidenceZone"}, {"code", codZona}, {"display", displayZona}}}}}
-                End If
-                patient("address") = New JArray From {direccion}
-            End If
-            Return patient
-        End Function
+        ' Nota: Organization/Practitioner/Location se arman aquí, independientes de RDABundleBuilder.
+        ' El Patient, en cambio, es el mismo del RDA-Paciente (RDABundleBuilder.ConstruirPatient):
+        ' MinSalud revisó en su visor que al RDA-CE le faltaban datos del paciente (2026-12-22).
 
         Private Function ConstruirOrganizationSimple(idOrganizacion As String, config As ConfigInteropApi, nombreOrganizacion As String) As JObject
             Dim identificadores As New JArray()
