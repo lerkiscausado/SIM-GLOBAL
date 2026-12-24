@@ -1,4 +1,4 @@
-<!-- seccion: ARCHIVO | orden: 20 | pantallas: frmHistoria, frmHistoriaGL, frmNotaAclaratoria -->
+<!-- seccion: ARCHIVO | orden: 20 | pantallas: frmHistoria, frmHistoriaGL, frmNotaAclaratoria, frmHistoriasMinSalud -->
 # Historia clínica
 
 **Dónde:** Archivo › Estudios › **Historia**.
@@ -8,6 +8,22 @@
 1. En **Pacientes por Atender** (a la izquierda) aparecen los pacientes con orden pendiente. Pulse **Actualizar Pacientes** para refrescar la lista.
 2. Seleccione el paciente y pulse **Nuevo**.
 3. En **Historias Anteriores** puede ver las atenciones previas del paciente; seleccione una y pulse **Vista Previa Historias Clínicas** para leerla.
+4. Para ver lo que le han hecho al paciente en **otras instituciones del país**, pulse **Atenciones en MinSalud** (ver abajo).
+
+## Atenciones del paciente en MinSalud
+
+Muestra las atenciones que cualquier institución del país ha reportado a MinSalud para el paciente (Resúmenes Digitales de Atención, RDA): diagnósticos, alergias, medicamentos, antecedentes, procedimientos y el documento PDF de la atención cuando la institución lo envió.
+
+**Dónde:** en la historia, botón **Atenciones en MinSalud** debajo de Historias Anteriores, o clic derecho en Historias Anteriores › **Atenciones del paciente en MinSalud**.
+
+1. Seleccione el paciente en Pacientes por Atender.
+2. Pulse **Atenciones en MinSalud**. El SIM consulta con el documento del paciente seleccionado; no se puede consultar a otra persona.
+3. A la izquierda salen las **últimas 30 atenciones**, de la más reciente a la más antigua, con fecha, tipo, institución y profesional.
+4. Pulse una atención para ver su contenido a la derecha. Si trae un documento, pulse **Abrir PDF**.
+
+> Solo los profesionales de la salud pueden consultar: MinSalud registra cada consulta a nombre del médico en sesión. El SIM también la anota en la trazabilidad de la historia. La información se muestra pero no se guarda en el SIM.
+
+Si dice **PRUEBAS (SANDBOX)** arriba a la derecha, los datos son de ensayo y no corresponden a atenciones reales.
 
 ## Estado de la historia
 

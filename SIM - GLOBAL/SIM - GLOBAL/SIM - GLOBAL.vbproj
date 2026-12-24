@@ -294,6 +294,7 @@
     <Compile Include="Controles\DRDA.vb" />
     <Compile Include="Controles\DRDAConsultaExterna.vb" />
     <Compile Include="Controles\DRDANotaAclaratoria.vb" />
+    <Compile Include="Controles\DRDAConsultaHistorial.vb" />
     <Compile Include="Controles\DRDAPaciente.vb" />
     <Compile Include="Controles\DRegistroAnestesia.vb" />
     <Compile Include="Controles\DRegistroAnestesiaMedicamentos.vb" />
@@ -1378,6 +1379,9 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Vistas\frmNotaAclaratoria.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Vistas\frmHistoriasMinSalud.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Vistas\frmToastRDA.vb">

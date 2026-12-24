@@ -38,6 +38,7 @@ Partial Class frmHistoria
     Private lblSubtituloHistoria As Label
     Private lblEstadoEncabezado As Label
     Private WithEvents btnNotasAclaratorias As Button
+    Private WithEvents btnAtencionesMinSalud As SimpleButton
     Private estiloAplicado As Boolean
 
     ' Estado de firma / RDA de la orden abierta: se consulta una sola vez al abrir la historia
@@ -117,7 +118,21 @@ Partial Class frmHistoria
         ' Historias anteriores: clic derecho → nota aclaratoria de la historia seleccionada.
         Dim menuAnteriores As New ContextMenuStrip()
         menuAnteriores.Items.Add("Nota aclaratoria de esta historia…", Nothing, Sub() AbrirNotaAclaratoria(OrdenHistoriaAnteriorSeleccionada()))
+        menuAnteriores.Items.Add("Atenciones del paciente en MinSalud (todas las instituciones)…", Nothing, Sub() AbrirAtencionesMinSalud())
         GCHistoriasAnteriores.ContextMenuStrip = menuAnteriores
+
+        ' Visor de atenciones en MinSalud (requisito IHCE), junto a la vista previa de historias anteriores.
+        btnAtencionesMinSalud = New SimpleButton With {
+            .Text = "Atenciones en MinSalud", .Size = New Size(190, btVistaPrevia.Height),
+            .Location = New Point(btVistaPrevia.Left - 196, btVistaPrevia.Top),
+            .Anchor = AnchorStyles.Bottom Or AnchorStyles.Right, .Cursor = Cursors.Hand,
+            .ToolTip = "Consulta en MinSalud las atenciones de este paciente en todas las instituciones del país"}
+        btnAtencionesMinSalud.Appearance.Font = New Font("Segoe UI", 8.5!, FontStyle.Bold)
+        btnAtencionesMinSalud.Appearance.ForeColor = estiloAzul
+        btnAtencionesMinSalud.Appearance.Options.UseFont = True
+        btnAtencionesMinSalud.Appearance.Options.UseForeColor = True
+        btVistaPrevia.Parent.Controls.Add(btnAtencionesMinSalud)
+        btnAtencionesMinSalud.BringToFront()
         panel.Controls.Add(pnlEncabezadoHistoria)
         pnlEncabezadoHistoria.BringToFront()
 
@@ -223,6 +238,27 @@ Partial Class frmHistoria
             UbicarEstadoEncabezado()
         End If
     End Sub
+
+#Region "Atenciones en MinSalud"
+    Private Sub btnAtencionesMinSalud_Click(sender As Object, e As EventArgs) Handles btnAtencionesMinSalud.Click
+        AbrirAtencionesMinSalud()
+    End Sub
+
+    ''' <summary>
+    ''' Abre el visor de atenciones del paciente en MinSalud. El documento se toma del paciente
+    ''' seleccionado y no se puede cambiar en el visor (exigencia de MinSalud).
+    ''' </summary>
+    Private Sub AbrirAtencionesMinSalud()
+        Dim idPaciente As Integer = CInt(Val(lblConsecutivo.Text))
+        If idPaciente <= 0 Then
+            MessageBox.Show("Seleccione primero el paciente que va a atender.", "Atenciones en MinSalud", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
+        End If
+        Using ventana As New SIM___GLOBAL.frmHistoriasMinSalud(Convert.ToString(IdEmpleado).Trim(), idPaciente, CInt(Val(lblConsecutivoOrden.Text)))
+            ventana.ShowDialog(Me)
+        End Using
+    End Sub
+#End Region
 
 #Region "Notas aclaratorias"
     Private Sub btnNotasAclaratorias_Click(sender As Object, e As EventArgs) Handles btnNotasAclaratorias.Click

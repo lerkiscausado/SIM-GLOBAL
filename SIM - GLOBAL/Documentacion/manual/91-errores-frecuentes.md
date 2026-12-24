@@ -15,6 +15,9 @@
 | "Sin configuración de interoperabilidad RDA" | No se pudo leer la configuración (problema pasajero de conexión) | Pulse **Reenviar**. Si se repite, avise a soporte |
 | **MPI-005** · "…el servicio EVOL está indisponible…" | Un servicio de MinSalud que valida pacientes nuevos estaba caído | Es pasajero: pulse **Reenviar** más tarde |
 | "Excepción consultando el MPI: Se canceló una tarea" | MinSalud tardó demasiado en responder | Es pasajero: revise el resultado del envío y, si falló, pulse **Reenviar** más tarde |
+| Atenciones en MinSalud: "Solo los profesionales de la salud pueden consultar" | El usuario en sesión no tiene especialista con número de documento | Complete el documento del especialista en [Talento Humano](cap:31-talento-humano) |
+| Atenciones en MinSalud: "MinSalud no autorizó la consulta (HTTP 401/403)" | La consulta de RDA no está habilitada para la institución en ese ambiente | Avise al administrador |
+| Atenciones en MinSalud: "MinSalud tardó más de 60 segundos…" | El servicio de MinSalud está lento | Pulse **Consultar de nuevo** más tarde |
 | Nota aclaratoria **Pendiente** | El RDA de esa atención aún no ha sido aceptado por MinSalud | Resuelva primero el error del RDA de la atención; al aceptarse, la nota se envía sola |
 | Nota aclaratoria con error al consultar el RDA ($document) | MinSalud no devolvió el RDA de la atención | Pulse **Reenviar** más tarde. Si se repite, avise a soporte con la respuesta técnica |
 
